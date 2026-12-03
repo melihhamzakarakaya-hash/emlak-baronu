@@ -3,6 +3,12 @@ import { PLAYER_LIMITS, type GameType } from '../../../shared/src/index';
 import { savedSession } from '../net/online';
 
 export const GAME_META: Record<GameType, { title: string; art: string; desc: string; chips: string[] }> = {
+  ciz: {
+    title: 'Çiz Bil',
+    art: '🎨',
+    desc: 'Biri çizer, diğerleri tahmin eder. Sevgilinle, arkadaşlarınla kahkaha garantili! Kendi kelimelerinizi de ekleyin.',
+    chips: ['2–8 oyuncu', 'Yeni ✨', 'Kendi kelimelerin', 'İpucu harfleri'],
+  },
   board: {
     title: 'Emlak Baronu',
     art: '🎲',
@@ -37,7 +43,7 @@ export function Home({ onPick, onResume }: { onPick: (g: GameType) => void; onRe
         </div>
       )}
       <div className="game-cards">
-        {(['deal', 'board'] as GameType[]).map((g) => (
+        {(['ciz', 'deal', 'board'] as GameType[]).map((g) => (
           <button key={g} className={'game-card gc-' + g} onClick={() => onPick(g)}>
             <div className="art">{GAME_META[g].art}</div>
             <h2>{GAME_META[g].title}</h2>

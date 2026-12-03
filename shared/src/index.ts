@@ -6,3 +6,4 @@ export * from './deal/engine';
 export { chooseDealPayment } from './deal/bot';
 export * from './board/data';
 export * from './board/engine';
+export * from './ciz/engine';

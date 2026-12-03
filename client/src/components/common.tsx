@@ -243,7 +243,7 @@ export function Handoff({ name, onReady }: { name: string; onReady: () => void }
     <div className="handoff">
       <div className="big">📱➡️🙋</div>
       <h2>Telefonu {name} oyuncusuna ver</h2>
-      <div className="muted">Diğerleri bakmasın! Kartlar gizli. 🤫</div>
+      <div className="muted">Diğerleri bakmasın, gizli bilgi var! 🤫</div>
       <button className="btn primary" style={{ minWidth: 200 }} onClick={onReady}>
         Ben {name}, hazırım
       </button>

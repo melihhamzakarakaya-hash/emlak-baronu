@@ -3,11 +3,13 @@
 import type { AnySettings, BotLevel, Ctx, Engine, GameType, Rng, SeatInfo } from './types';
 import { dealEngine } from './deal/engine';
 import { boardEngine } from './board/engine';
+import { cizEngine } from './ciz/engine';
 import { pushLog } from './util';
 
 export const ENGINES: Record<GameType, Engine<any>> = {
   deal: dealEngine,
   board: boardEngine,
+  ciz: cizEngine,
 };
 
 export interface HostOptions {

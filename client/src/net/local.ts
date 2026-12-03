@@ -19,9 +19,10 @@ export class LocalConn implements Conn {
   viewer: string;
 
   constructor(public game: GameType, players: LocalPlayer[], private settings: AnySettings) {
+    if (game === 'ciz') this.settings = { ...settings, local: true };
     this.seats = players.map((p, i) => ({ id: 'L' + i, name: p.name, bot: p.bot, connected: true }));
     this.humans = this.seats.filter((s) => !s.bot).map((s) => s.id);
-    this.host = new GameHost(game, this.seats, settings, { botDelay: 1000 });
+    this.host = new GameHost(game, this.seats, this.settings, { botDelay: 1000 });
     this.viewer = this.pickViewer() ?? this.humans[0] ?? this.seats[0].id;
     this.publish();
     this.timer = setInterval(() => {

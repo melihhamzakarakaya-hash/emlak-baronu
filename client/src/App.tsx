@@ -8,6 +8,7 @@ import { Lobby, LocalSetup } from './components/Lobby';
 import { Handoff, ToastHost, toast } from './components/common';
 import { DealGame } from './components/DealGame';
 import { BoardGame } from './components/BoardGame';
+import { CizGame } from './components/CizGame';
 
 type Screen = { s: 'home' } | { s: 'menu'; game: GameType } | { s: 'localSetup'; game: GameType } | { s: 'room' };
 
@@ -128,11 +129,11 @@ function GameView({ state, conn, onLeave }: { state: RoomState; conn: Conn; onLe
   }, [local, needHandoff, desired, state.game, state.localHumans.length]);
 
   if (!state.view) return <div className="page center muted">Yükleniyor…</div>;
-  const Game = state.game === 'deal' ? DealGame : BoardGame;
+  const Game = state.game === 'deal' ? DealGame : state.game === 'ciz' ? CizGame : BoardGame;
   return (
     <>
       <Game state={state} conn={conn} onLeave={onLeave} />
-      {needHandoff && state.game === 'deal' && state.localHumans.length > 1 && (
+      {needHandoff && state.game !== 'board' && state.localHumans.length > 1 && (
         <Handoff name={state.seats.find((s) => s.id === desired)!.name} onReady={() => local!.setViewer(desired!)} />
       )}
     </>

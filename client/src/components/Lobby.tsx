@@ -1,11 +1,12 @@
-import { useState } from 'react';
-import { PLAYER_LIMITS, DEFAULT_SETTINGS, type AnySettings, type BotLevel, type GameType, type RoomState } from '../../../shared/src/index';
+import { useEffect, useState } from 'react';
+import { PLAYER_LIMITS, DEFAULT_SETTINGS, NO_BOTS, type AnySettings, type BotLevel, type GameType, type RoomState } from '../../../shared/src/index';
 import type { Conn } from '../net/conn';
 import type { LocalPlayer } from '../net/local';
 import { Avatar, PLAYER_COLORS, toast } from './common';
 import { GAME_META } from './Home';
 
 function SettingsEditor({ game, settings, onChange, disabled }: { game: GameType; settings: AnySettings; onChange: (s: AnySettings) => void; disabled?: boolean }) {
+  if (game === 'ciz') return <CizSettingsEditor settings={settings} onChange={onChange} disabled={disabled} />;
   if (game === 'deal')
     return (
       <div className="setting">
@@ -45,6 +46,48 @@ function SettingsEditor({ game, settings, onChange, disabled }: { game: GameType
       <div className="setting">
         <span>Otopark'ta para birikmesi</span>
         <button disabled={disabled} className={'toggle ' + (settings.parkingPot ? 'on' : '')} onClick={() => onChange({ parkingPot: !settings.parkingPot })} />
+      </div>
+    </>
+  );
+}
+
+function CizSettingsEditor({ settings, onChange, disabled }: { settings: AnySettings; onChange: (s: AnySettings) => void; disabled?: boolean }) {
+  const [words, setWords] = useState(settings.customWords ?? '');
+  useEffect(() => setWords(settings.customWords ?? ''), [settings.customWords]);
+  return (
+    <>
+      <div className="setting">
+        <span>Tur sayısı (herkes kaç kez çizsin)</span>
+        <select disabled={disabled} value={settings.rounds} onChange={(e) => onChange({ rounds: +e.target.value })}>
+          {[1, 2, 3, 4, 5, 6].map((n) => (
+            <option key={n} value={n}>
+              {n} tur
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="setting">
+        <span>Çizim süresi</span>
+        <select disabled={disabled} value={settings.drawSeconds} onChange={(e) => onChange({ drawSeconds: +e.target.value })}>
+          {[45, 60, 80, 100, 120, 150].map((n) => (
+            <option key={n} value={n}>
+              {n} sn
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="col" style={{ gap: 6, paddingTop: 6 }}>
+        <span>💕 Kendi kelimeleriniz (virgülle ayır)</span>
+        <textarea
+          rows={2}
+          disabled={disabled}
+          value={words}
+          maxLength={2000}
+          placeholder="ör. ilk buluşmamız, kedimiz pamuk, sahil yürüyüşü"
+          onChange={(e) => setWords(e.target.value)}
+          onBlur={() => words !== (settings.customWords ?? '') && onChange({ customWords: words })}
+        />
+        <span className="muted small">Her turda seçeneklerden biri bu listeden gelir.</span>
       </div>
     </>
   );
@@ -99,7 +142,7 @@ export function Lobby({ state, conn, onLeave }: { state: RoomState; conn: Conn; 
           <b className="grow">
             Oyuncular ({state.seats.length}/{max})
           </b>
-          {isHost && state.seats.length < max && (
+          {isHost && state.seats.length < max && !NO_BOTS.includes(state.game) && (
             <>
               <button className="btn small" onClick={() => run(conn.addBot?.('easy'))}>
                 + Bot Kolay
@@ -131,7 +174,7 @@ export function Lobby({ state, conn, onLeave }: { state: RoomState; conn: Conn; 
       <div className="panel" style={{ marginTop: 14 }}>
         <b>Ayarlar</b>
         <SettingsEditor game={state.game} settings={state.settings} disabled={!isHost} onChange={(s) => run(conn.setSettings?.(s))} />
-        {isHost && (
+        {isHost && !NO_BOTS.includes(state.game) && (
           <div className="setting">
             <span>Boş yerleri botla doldur</span>
             <select value={fill} onChange={(e) => setFill(e.target.value as BotLevel | '')}>
@@ -151,7 +194,7 @@ export function Lobby({ state, conn, onLeave }: { state: RoomState; conn: Conn; 
         ) : (
           <div className="panel center muted">Oda sahibinin oyunu başlatması bekleniyor…</div>
         )}
-        {isHost && state.seats.length < min && !fill && <div className="muted small center" style={{ marginTop: 8 }}>En az {min} oyuncu gerekli – bot ekleyebilirsin.</div>}
+        {isHost && state.seats.length < min && !fill && <div className="muted small center" style={{ marginTop: 8 }}>En az {min} oyuncu gerekli – {NO_BOTS.includes(state.game) ? 'kodu paylaş, arkadaşın katılsın!' : 'bot ekleyebilirsin.'}</div>}
       </div>
     </div>
   );
@@ -166,6 +209,7 @@ export function LocalSetup({ game, onBack, onStart }: { game: GameType; onBack: 
   ]);
   const [settings, setSettings] = useState<AnySettings>({ ...DEFAULT_SETTINGS[game] });
   const upd = (i: number, p: Partial<LocalPlayer>) => setPlayers(players.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const noBots = NO_BOTS.includes(game);
   const valid = players.length >= min && players.every((p) => p.name.trim()) && players.some((p) => !p.bot);
   return (
     <div className="page" style={{ maxWidth: 560 }}>
@@ -178,7 +222,7 @@ export function LocalSetup({ game, onBack, onStart }: { game: GameType; onBack: 
           <div className="row" key={i}>
             <Avatar name={p.name || '?'} color={PLAYER_COLORS[i]} />
             <input value={p.name} maxLength={16} onChange={(e) => upd(i, { name: e.target.value })} disabled={!!p.bot} />
-            <select
+            {!noBots && <select
               style={{ width: 120, flex: 'none' }}
               value={p.bot ?? 'human'}
               onChange={(e) => {
@@ -189,7 +233,7 @@ export function LocalSetup({ game, onBack, onStart }: { game: GameType; onBack: 
               <option value="human">İnsan</option>
               <option value="easy">Bot Kolay</option>
               <option value="medium">Bot Orta</option>
-            </select>
+            </select>}
             {players.length > min && (
               <button className="btn small" onClick={() => setPlayers(players.filter((_, j) => j !== i))}>
                 ✕
@@ -202,9 +246,9 @@ export function LocalSetup({ game, onBack, onStart }: { game: GameType; onBack: 
             <button className="btn small grow" onClick={() => setPlayers([...players, { name: `Oyuncu ${players.length + 1}`, bot: null }])}>
               + İnsan
             </button>
-            <button className="btn small grow" onClick={() => setPlayers([...players, { name: `Bot ${players.length + 1} (Orta)`, bot: 'medium' }])}>
+            {!noBots && <button className="btn small grow" onClick={() => setPlayers([...players, { name: `Bot ${players.length + 1} (Orta)`, bot: 'medium' }])}>
               + Bot
-            </button>
+            </button>}
           </div>
         )}
       </div>

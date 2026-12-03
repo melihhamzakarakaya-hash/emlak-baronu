@@ -26,7 +26,7 @@ if (existsSync(dist)) {
   app.get('*', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
 }
 
-const GAMES: GameType[] = ['deal', 'board'];
+const GAMES: GameType[] = ['deal', 'board', 'ciz'];
 const LEVELS: BotLevel[] = ['easy', 'medium'];
 
 type Ack = (res: any) => void;
@@ -136,6 +136,17 @@ io.on('connection', (socket) => {
       if (c.room.host.over) c.room.status = 'over';
       broadcast(c.room);
     }
+  });
+
+  // Çiz Bil: çizilmekte olan çizgiyi diğerlerine canlı aktar (bitince 'stroke' hamlesi ile kalıcı olur)
+  socket.on('draw:live', (d: any) => {
+    const c = ctxOf(socket);
+    const st = c?.room.host?.state;
+    if (!c || c.room.game !== 'ciz' || !st || st.phase !== 'draw') return;
+    if (st.players[st.drawerIdx]?.id !== c.seat.id) return;
+    if (!d || !Array.isArray(d.p) || d.p.length > 4000) return;
+    const p = d.p.slice(0, 4000).map((n: unknown) => Math.round(Number(n)) || 0);
+    socket.to(c.room.code).emit('draw:live', { id: Number(d.id) || 0, c: Number(d.c) || 0, w: Number(d.w) || 0, p });
   });
 
   socket.on('chat:send', (text: unknown) => {

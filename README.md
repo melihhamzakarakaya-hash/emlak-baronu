@@ -1,10 +1,11 @@
 # 🎩 BARON – Emlak & Ticaret Oyunları
 
-Tarayıcıda çalışan, mobil uyumlu, çok oyunculu iki oyun:
+Tarayıcıda çalışan, mobil uyumlu, çok oyunculu üç oyun:
 
 | Oyun | Tür | Oyuncu |
 |---|---|---|
 | 🎲 **Emlak Baronu** | Klasik tahta oyunu: 40 kare, arsa al, ev/otel dik, kira topla, açık artırma, takas, ipotek | 2–6 |
+| 🎨 **Çiz Bil** | Biri çizer, diğerleri tahmin eder; canlı çizim, ipucu harfleri, kendi kelimeleriniz | 2–8 |
 | 🃏 **Kart Baronu** | Hızlı kart oyunu: 106 kart, mülk setleri topla, kira iste, set çal; 3 farklı renkte seti ilk tamamlayan kazanır | 2–5 |
 
 - Üyelik yok: **6 haneli oda kodu + takma ad** yeter. Davet bağlantısı (`?oda=123456`) da çalışır.
@@ -31,6 +32,9 @@ emlak-baronu/
 │   │   │   ├── cards.ts    #   106 kartlık deste, renkler, kira tabloları
 │   │   │   ├── engine.ts   #   Kurallar: oynama, kira, Hayır! zinciri, ödeme, kazanma
 │   │   │   └── bot.ts      #   Kolay / Orta bot
+│   │   ├── ciz/            # Çiz Bil
+│   │   │   ├── words.ts    #   ~250 Türkçe kelime
+│   │   │   └── engine.ts   #   Kelime seçimi, tahmin kontrolü, puan, ipucu, süre
 │   │   └── board/          # Emlak Baronu
 │   │       ├── data.ts     #   40 kare, Şans / Kamu Fonu kartları
 │   │       ├── engine.ts   #   Kurallar: zar, kira, ev/otel, ipotek, takas, açık artırma, iflas
@@ -107,6 +111,13 @@ Sunucu derlenmiş siteyi de servis ettiği için tek bir ücretsiz servis yeter.
 3. Çevrim içi odalar için sunucuyu Render'a kur, sonra **Settings → Secrets and variables → Actions → Variables** altında `VITE_SERVER_URL` değişkenini ekleyip workflow'u yeniden çalıştır.
 
 ## 📜 Kurallar (özet)
+
+### 🎨 Çiz Bil
+- Sırası gelen 3 kelimeden birini seçer (20 sn) ve çizer; diğerleri tahmin yazar. Çizgiler karşı tarafa canlı akar.
+- Tahminler sunucuda kontrol edilir; büyük/küçük harf ve Türkçe karakter fark etmez ("cilek" = "çilek"), 1 harf hatalıya "çok yakın!" denir.
+- Erken bilen daha çok puan alır (ilk bilene +50 bonus); her bilen için çizen +60 alır. Sürenin yarısında ve dörtte üçünde ipucu harf açılır.
+- Ayarlar: tur sayısı, çizim süresi ve **kendi kelimeleriniz** (her turda seçeneklerden biri bu listeden gelir 💕).
+- Aynı cihazda: çizen kelimeyi basılı tutarak görür, tahmini sesli söyleyen için "✅ X bildi" butonuna basar. Bu oyunda bot yoktur.
 
 ### 🃏 Kart Baronu
 - Herkese 5 kart. Sıran gelince 2 kart çek (elin boşsa 5), **en fazla 3 kart oyna**, tur sonunda elinde en fazla 7 kart kalsın.

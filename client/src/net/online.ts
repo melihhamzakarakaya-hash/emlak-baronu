@@ -1,6 +1,6 @@
 import { io, type Socket } from 'socket.io-client';
 import type { AnySettings, BotLevel, GameType, RoomState } from '../../../shared/src/index';
-import { Emitter, type Conn } from './conn';
+import { Emitter, type Conn, type LiveStroke } from './conn';
 
 // Sunucu adresi: VITE_SERVER_URL (ayrı barındırma, ör. Render) yoksa aynı adres.
 const SERVER_URL = (import.meta.env.VITE_SERVER_URL as string | undefined) || undefined;
@@ -88,6 +88,20 @@ export class OnlineConn implements Conn {
     } catch (e: any) {
       return e.message;
     }
+  }
+
+  private liveFns = new Set<(d: LiveStroke) => void>();
+  private liveBound = false;
+  sendLive(d: LiveStroke) {
+    this.socket.volatile.emit('draw:live', d);
+  }
+  onLive(fn: (d: LiveStroke) => void) {
+    if (!this.liveBound) {
+      this.liveBound = true;
+      this.socket.on('draw:live', (d: LiveStroke) => this.liveFns.forEach((f) => f(d)));
+    }
+    this.liveFns.add(fn);
+    return () => void this.liveFns.delete(fn);
   }
 
   chat(text: string) {

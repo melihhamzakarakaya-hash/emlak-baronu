@@ -16,6 +16,16 @@ export interface Conn {
   start?(fillBots?: BotLevel): Promise<string | null>;
   rematch?(): Promise<string | null>;
   leave(): void;
+  /** Çiz Bil canlı çizgi (sadece çevrim içi) */
+  sendLive?(d: LiveStroke): void;
+  onLive?(fn: (d: LiveStroke) => void): () => void;
+}
+
+export interface LiveStroke {
+  id: number;
+  c: number;
+  w: number;
+  p: number[];
 }
 
 export class Emitter {

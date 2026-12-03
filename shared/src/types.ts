@@ -1,6 +1,6 @@
 // Ortak tipler: hem sunucu hem istemci (yerel mod) kullanır.
 
-export type GameType = 'deal' | 'board';
+export type GameType = 'deal' | 'board' | 'ciz';
 export type BotLevel = 'easy' | 'medium';
 
 export type Rng = () => number;
@@ -70,17 +70,29 @@ export interface BoardSettings {
   parkingPot: boolean;
 }
 
-export type AnySettings = Partial<DealSettings & BoardSettings>;
+export interface CizSettingsBase {
+  rounds: number;
+  drawSeconds: number;
+  customWords: string;
+  local?: boolean;
+}
+
+export type AnySettings = Partial<DealSettings & BoardSettings & CizSettingsBase>;
 
 export const DEFAULT_SETTINGS: Record<GameType, AnySettings> = {
   deal: { noSeconds: 15 },
   board: { startMoney: 1500, timeLimitMin: 0, parkingPot: false },
+  ciz: { rounds: 3, drawSeconds: 80, customWords: '' },
 };
 
 export const PLAYER_LIMITS: Record<GameType, [number, number]> = {
   deal: [2, 5],
   board: [2, 6],
+  ciz: [2, 8],
 };
+
+/** Bot desteklemeyen oyunlar */
+export const NO_BOTS: GameType[] = ['ciz'];
 
 /** İstemcinin gördüğü oda durumu (çevrim içi ve yerel mod için ortak). */
 export interface RoomState {

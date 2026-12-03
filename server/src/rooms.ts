@@ -4,6 +4,7 @@ import {
   GameHost,
   DEFAULT_SETTINGS,
   PLAYER_LIMITS,
+  NO_BOTS,
   type AnySettings,
   type BotLevel,
   type ChatMsg,
@@ -93,6 +94,7 @@ export class RoomManager {
 
   addBot(room: Room, level: BotLevel): string | null {
     if (room.status !== 'lobby') return 'Oyun başladı.';
+    if (NO_BOTS.includes(room.game)) return 'Bu oyunda bot yok; arkadaşını davet et!';
     const [, max] = PLAYER_LIMITS[room.game];
     if (room.seats.length >= max) return 'Oda dolu.';
     const used = new Set(room.seats.map((s) => s.name.replace(/\s*\((Kolay|Orta)\)$/, '')));
@@ -114,13 +116,17 @@ export class RoomManager {
       if (settings.startMoney !== undefined) s.startMoney = clamp(settings.startMoney, 500, 10000);
       if (settings.timeLimitMin !== undefined) s.timeLimitMin = clamp(settings.timeLimitMin, 0, 240);
       if (settings.parkingPot !== undefined) s.parkingPot = !!settings.parkingPot;
+    } else if (room.game === 'ciz') {
+      if (settings.rounds !== undefined) s.rounds = clamp(settings.rounds, 1, 10);
+      if (settings.drawSeconds !== undefined) s.drawSeconds = clamp(settings.drawSeconds, 30, 180);
+      if (settings.customWords !== undefined) s.customWords = String(settings.customWords).slice(0, 2000);
     } else if (settings.noSeconds !== undefined) s.noSeconds = clamp(settings.noSeconds, 5, 60);
   }
 
   start(room: Room, fillBots?: BotLevel): string | null {
     if (room.status === 'playing') return 'Oyun zaten başladı.';
     const [min, max] = PLAYER_LIMITS[room.game];
-    if (fillBots) while (room.seats.length < max) this.addBot(room, fillBots);
+    if (fillBots && !NO_BOTS.includes(room.game)) while (room.seats.length < max) this.addBot(room, fillBots);
     if (room.seats.length < min) return `En az ${min} oyuncu gerekli. Bot ekleyebilirsin.`;
     room.host = new GameHost(room.game, room.seats, room.settings);
     room.status = 'playing';

@@ -1444,3 +1444,197 @@ select option {
   font-size: 7.5px;
   word-break: break-word;
 }
+
+/* ---------- ÇİZ BİL ---------- */
+.game-card.gc-ciz {
+  background: linear-gradient(145deg, #34d399, #06b6d4 55%, #7c3aed);
+}
+.ciz {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 8px max(8px, env(safe-area-inset-bottom));
+  min-height: 0;
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+}
+.ciz-scores {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex: none;
+}
+.ciz-score {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px 5px 5px;
+  border-radius: 999px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  flex: none;
+}
+.ciz-score .nm {
+  max-width: 90px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ciz-score.is-drawer {
+  border-color: var(--gold);
+}
+.ciz-score.ok {
+  background: rgba(52, 211, 153, 0.2);
+  border-color: var(--mint);
+}
+.ciz-word-bar {
+  text-align: center;
+  font-size: 18px;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.ciz-word {
+  color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  font-weight: 800;
+}
+.ciz-word.big {
+  font-size: 34px;
+}
+.ciz-mask {
+  font-family: ui-monospace, monospace;
+  font-size: 24px;
+  letter-spacing: 6px;
+  font-weight: 800;
+  white-space: pre;
+}
+.ciz-canvas-wrap {
+  position: relative;
+  width: 100%;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--shadow);
+  flex: none;
+  background: #fff;
+}
+.ciz-canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  touch-action: none;
+  background: #fff;
+}
+.ciz-canvas.can {
+  cursor: crosshair;
+}
+.ciz-timer {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 5px;
+  background: linear-gradient(90deg, var(--red), var(--gold), var(--mint));
+  transition: width 0.25s linear;
+}
+.ciz-reveal {
+  position: absolute;
+  inset: 0;
+  background: rgba(22, 18, 58, 0.88);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  animation: fade 0.25s;
+  padding: 12px;
+}
+.ciz-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: none;
+}
+.swatch {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.35);
+  font-size: 14px;
+  display: grid;
+  place-items: center;
+}
+.swatch.on {
+  border-color: var(--gold);
+  transform: scale(1.15);
+}
+.brush {
+  width: 40px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+}
+.brush.on {
+  border-color: var(--gold);
+  background: rgba(251, 191, 36, 0.15);
+}
+.brush i {
+  border-radius: 50%;
+  display: block;
+}
+.ciz-guesses {
+  flex: 1;
+  min-height: 70px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+.ciz-guess {
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.ciz-guess.ok {
+  background: rgba(52, 211, 153, 0.18);
+}
+.ciz-podium {
+  position: fixed;
+  z-index: 72;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  background: var(--panel2);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 10px 16px;
+  font-size: 15px;
+  line-height: 1.6;
+  min-width: 220px;
+}
+textarea {
+  font: inherit;
+  color: var(--text);
+  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 12px;
+  width: 100%;
+  outline: none;
+  resize: vertical;
+}
+.ciz-mask small {
+  letter-spacing: normal;
+  font-family: 'Rubik', sans-serif;
+  font-size: 13px;
+}
