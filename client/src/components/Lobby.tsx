@@ -1,0 +1,221 @@
+import { useState } from 'react';
+import { PLAYER_LIMITS, DEFAULT_SETTINGS, type AnySettings, type BotLevel, type GameType, type RoomState } from '../../../shared/src/index';
+import type { Conn } from '../net/conn';
+import type { LocalPlayer } from '../net/local';
+import { Avatar, PLAYER_COLORS, toast } from './common';
+import { GAME_META } from './Home';
+
+function SettingsEditor({ game, settings, onChange, disabled }: { game: GameType; settings: AnySettings; onChange: (s: AnySettings) => void; disabled?: boolean }) {
+  if (game === 'deal')
+    return (
+      <div className="setting">
+        <span>"Hayır!" karar süresi</span>
+        <select disabled={disabled} value={settings.noSeconds} onChange={(e) => onChange({ noSeconds: +e.target.value })}>
+          {[10, 15, 20, 30].map((n) => (
+            <option key={n} value={n}>
+              {n} sn
+            </option>
+          ))}
+        </select>
+      </div>
+    );
+  return (
+    <>
+      <div className="setting">
+        <span>Başlangıç parası</span>
+        <select disabled={disabled} value={settings.startMoney} onChange={(e) => onChange({ startMoney: +e.target.value })}>
+          {[1000, 1500, 2000, 2500, 3000].map((n) => (
+            <option key={n} value={n}>
+              {n.toLocaleString('tr-TR')}₺
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="setting">
+        <span>Süre sınırı</span>
+        <select disabled={disabled} value={settings.timeLimitMin} onChange={(e) => onChange({ timeLimitMin: +e.target.value })}>
+          <option value={0}>Yok (son kalan kazanır)</option>
+          {[30, 45, 60, 90, 120].map((n) => (
+            <option key={n} value={n}>
+              {n} dk – en zengin kazanır
+            </option>
+          ))}
+        </select>
+      </div>
+      <div className="setting">
+        <span>Otopark'ta para birikmesi</span>
+        <button disabled={disabled} className={'toggle ' + (settings.parkingPot ? 'on' : '')} onClick={() => onChange({ parkingPot: !settings.parkingPot })} />
+      </div>
+    </>
+  );
+}
+
+export function Lobby({ state, conn, onLeave }: { state: RoomState; conn: Conn; onLeave: () => void }) {
+  const isHost = state.hostId === state.me;
+  const [min, max] = PLAYER_LIMITS[state.game];
+  const [fill, setFill] = useState<BotLevel | ''>('');
+  const meta = GAME_META[state.game];
+  const link = `${location.origin}${location.pathname}?oda=${state.code}`;
+  const run = async (p?: Promise<string | null>) => toast((await p) ?? null);
+
+  return (
+    <div className="page" style={{ maxWidth: 560 }}>
+      <button className="back" onClick={onLeave}>
+        ← Odadan çık
+      </button>
+      <div className="panel center col" style={{ alignItems: 'center' }}>
+        <div className="muted small">
+          {meta.art} {meta.title} · Oda kodu
+        </div>
+        <div className="room-code">{state.code}</div>
+        <div className="row">
+          <button
+            className="btn small"
+            onClick={() => {
+              navigator.clipboard?.writeText(state.code!);
+              toast('Kod kopyalandı', 'info');
+            }}
+          >
+            📋 Kodu kopyala
+          </button>
+          <button
+            className="btn small"
+            onClick={() => {
+              const text = `${meta.title} oynayalım! Oda kodu: ${state.code}`;
+              if (navigator.share) navigator.share({ title: 'Baron', text, url: link }).catch(() => {});
+              else {
+                navigator.clipboard?.writeText(`${text}\n${link}`);
+                toast('Davet bağlantısı kopyalandı', 'info');
+              }
+            }}
+          >
+            🔗 Davet et
+          </button>
+        </div>
+      </div>
+
+      <div className="panel col" style={{ marginTop: 14 }}>
+        <div className="row">
+          <b className="grow">
+            Oyuncular ({state.seats.length}/{max})
+          </b>
+          {isHost && state.seats.length < max && (
+            <>
+              <button className="btn small" onClick={() => run(conn.addBot?.('easy'))}>
+                + Bot Kolay
+              </button>
+              <button className="btn small" onClick={() => run(conn.addBot?.('medium'))}>
+                + Bot Orta
+              </button>
+            </>
+          )}
+        </div>
+        {state.seats.map((s, i) => (
+          <div className="seat" key={s.id}>
+            <Avatar name={s.name} color={PLAYER_COLORS[i]} />
+            <div className="grow">
+              <b>{s.name}</b> {s.id === state.me && <span className="muted small">(sen)</span>}
+            </div>
+            {s.id === state.hostId && <span className="badge gold">Oda sahibi</span>}
+            {s.bot ? <span className="badge">🤖 {s.bot === 'easy' ? 'Kolay' : 'Orta'}</span> : <span className={'dot ' + (s.connected ? '' : 'off')} />}
+            {isHost && s.id !== state.hostId && (
+              <button className="btn small" onClick={() => run(conn.removeSeat?.(s.id))} aria-label="Çıkar">
+                ✕
+              </button>
+            )}
+          </div>
+        ))}
+        {state.seats.length < max && <div className="muted small center">Arkadaşların kodu girerek katılabilir…</div>}
+      </div>
+
+      <div className="panel" style={{ marginTop: 14 }}>
+        <b>Ayarlar</b>
+        <SettingsEditor game={state.game} settings={state.settings} disabled={!isHost} onChange={(s) => run(conn.setSettings?.(s))} />
+        {isHost && (
+          <div className="setting">
+            <span>Boş yerleri botla doldur</span>
+            <select value={fill} onChange={(e) => setFill(e.target.value as BotLevel | '')}>
+              <option value="">Hayır</option>
+              <option value="easy">Evet – Kolay bot</option>
+              <option value="medium">Evet – Orta bot</option>
+            </select>
+          </div>
+        )}
+      </div>
+
+      <div style={{ marginTop: 16 }}>
+        {isHost ? (
+          <button className="btn primary block" disabled={state.seats.length < min && !fill} onClick={() => run(conn.start?.(fill || undefined))}>
+            🚀 Oyunu Başlat
+          </button>
+        ) : (
+          <div className="panel center muted">Oda sahibinin oyunu başlatması bekleniyor…</div>
+        )}
+        {isHost && state.seats.length < min && !fill && <div className="muted small center" style={{ marginTop: 8 }}>En az {min} oyuncu gerekli – bot ekleyebilirsin.</div>}
+      </div>
+    </div>
+  );
+}
+
+export function LocalSetup({ game, onBack, onStart }: { game: GameType; onBack: () => void; onStart: (players: LocalPlayer[], s: AnySettings) => void }) {
+  const [min, max] = PLAYER_LIMITS[game];
+  const myName = localStorage.getItem('baron.name') || 'Oyuncu 1';
+  const [players, setPlayers] = useState<LocalPlayer[]>([
+    { name: myName, bot: null },
+    { name: 'Oyuncu 2', bot: null },
+  ]);
+  const [settings, setSettings] = useState<AnySettings>({ ...DEFAULT_SETTINGS[game] });
+  const upd = (i: number, p: Partial<LocalPlayer>) => setPlayers(players.map((x, j) => (j === i ? { ...x, ...p } : x)));
+  const valid = players.length >= min && players.every((p) => p.name.trim()) && players.some((p) => !p.bot);
+  return (
+    <div className="page" style={{ maxWidth: 560 }}>
+      <button className="back" onClick={onBack}>
+        ← Geri
+      </button>
+      <h2 style={{ marginTop: 0 }}>📱 Aynı Cihazda – {GAME_META[game].title}</h2>
+      <div className="panel col">
+        {players.map((p, i) => (
+          <div className="row" key={i}>
+            <Avatar name={p.name || '?'} color={PLAYER_COLORS[i]} />
+            <input value={p.name} maxLength={16} onChange={(e) => upd(i, { name: e.target.value })} disabled={!!p.bot} />
+            <select
+              style={{ width: 120, flex: 'none' }}
+              value={p.bot ?? 'human'}
+              onChange={(e) => {
+                const v = e.target.value;
+                upd(i, v === 'human' ? { bot: null, name: `Oyuncu ${i + 1}` } : { bot: v as BotLevel, name: `Bot ${i + 1} (${v === 'easy' ? 'Kolay' : 'Orta'})` });
+              }}
+            >
+              <option value="human">İnsan</option>
+              <option value="easy">Bot Kolay</option>
+              <option value="medium">Bot Orta</option>
+            </select>
+            {players.length > min && (
+              <button className="btn small" onClick={() => setPlayers(players.filter((_, j) => j !== i))}>
+                ✕
+              </button>
+            )}
+          </div>
+        ))}
+        {players.length < max && (
+          <div className="row">
+            <button className="btn small grow" onClick={() => setPlayers([...players, { name: `Oyuncu ${players.length + 1}`, bot: null }])}>
+              + İnsan
+            </button>
+            <button className="btn small grow" onClick={() => setPlayers([...players, { name: `Bot ${players.length + 1} (Orta)`, bot: 'medium' }])}>
+              + Bot
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="panel" style={{ marginTop: 14 }}>
+        <b>Ayarlar</b>
+        <SettingsEditor game={game} settings={settings} onChange={(s) => setSettings({ ...settings, ...s })} />
+      </div>
+      <button className="btn primary block" style={{ marginTop: 16 }} disabled={!valid} onClick={() => onStart(players, settings)}>
+        🚀 Başlat
+      </button>
+      {!players.some((p) => !p.bot) && <div className="muted small center">En az bir insan oyuncu olmalı.</div>}
+    </div>
+  );
+}

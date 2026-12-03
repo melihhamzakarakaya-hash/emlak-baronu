@@ -1,0 +1,172 @@
+// Oda yönetimi: oluştur, katıl, botlar, yeniden bağlanma, sohbet
+import { randomBytes, randomInt } from 'node:crypto';
+import {
+  GameHost,
+  DEFAULT_SETTINGS,
+  PLAYER_LIMITS,
+  type AnySettings,
+  type BotLevel,
+  type ChatMsg,
+  type GameType,
+  type RoomState,
+  type SeatInfo,
+} from '../../shared/src/index';
+
+export interface Seat extends SeatInfo {
+  token: string | null; // insan oyuncunun yeniden bağlanma anahtarı
+}
+
+export interface Room {
+  code: string;
+  game: GameType;
+  status: 'lobby' | 'playing' | 'over';
+  hostId: string;
+  seats: Seat[];
+  settings: AnySettings;
+  chat: ChatMsg[];
+  host: GameHost | null;
+  lastActive: number;
+  sockets: Map<string, string>; // socketId → seatId
+}
+
+const BOT_NAMES = ['Bot Ayşe', 'Bot Mehmet', 'Bot Zeynep', 'Bot Can', 'Bot Elif', 'Bot Kerem'];
+
+export class RoomManager {
+  rooms = new Map<string, Room>();
+  private seatSeq = 0;
+
+  private newCode(): string {
+    for (;;) {
+      const code = String(randomInt(100000, 1000000));
+      if (!this.rooms.has(code)) return code;
+    }
+  }
+
+  private newSeatId() {
+    return 's' + ++this.seatSeq + randomBytes(3).toString('hex');
+  }
+
+  static cleanName(name: unknown): string | null {
+    if (typeof name !== 'string') return null;
+    const n = name.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16);
+    return n.length >= 1 ? n : null;
+  }
+
+  create(game: GameType, name: string): { room: Room; seat: Seat } {
+    const code = this.newCode();
+    const seat: Seat = { id: this.newSeatId(), name, bot: null, connected: true, token: randomBytes(12).toString('hex') };
+    const room: Room = {
+      code,
+      game,
+      status: 'lobby',
+      hostId: seat.id,
+      seats: [seat],
+      settings: { ...DEFAULT_SETTINGS[game] },
+      chat: [],
+      host: null,
+      lastActive: Date.now(),
+      sockets: new Map(),
+    };
+    this.rooms.set(code, room);
+    return { room, seat };
+  }
+
+  /** Katıl ya da aynı takma adla/anahtarla geri dön */
+  join(code: string, name: string, token?: string): { room: Room; seat: Seat } | { error: string } {
+    const room = this.rooms.get(code);
+    if (!room) return { error: 'Bu kodla bir oda bulunamadı.' };
+    const lname = name.toLocaleLowerCase('tr');
+    const byToken = token ? room.seats.find((s) => s.token === token) : undefined;
+    if (byToken) return { room, seat: byToken };
+    const byName = room.seats.find((s) => !s.bot && s.name.toLocaleLowerCase('tr') === lname);
+    if (byName) {
+      if (byName.connected) return { error: 'Bu takma ad odada zaten kullanılıyor.' };
+      return { room, seat: byName }; // kopan oyuncu geri dönüyor
+    }
+    if (room.status !== 'lobby') return { error: 'Oyun başladı. Sadece kopan oyuncular aynı takma adla dönebilir.' };
+    const [, max] = PLAYER_LIMITS[room.game];
+    if (room.seats.length >= max) return { error: `Oda dolu (en fazla ${max} oyuncu).` };
+    const seat: Seat = { id: this.newSeatId(), name, bot: null, connected: true, token: randomBytes(12).toString('hex') };
+    room.seats.push(seat);
+    return { room, seat };
+  }
+
+  addBot(room: Room, level: BotLevel): string | null {
+    if (room.status !== 'lobby') return 'Oyun başladı.';
+    const [, max] = PLAYER_LIMITS[room.game];
+    if (room.seats.length >= max) return 'Oda dolu.';
+    const used = new Set(room.seats.map((s) => s.name));
+    const name = BOT_NAMES.find((n) => !used.has(n)) ?? 'Bot ' + (room.seats.length + 1);
+    room.seats.push({ id: this.newSeatId(), name: `${name}${level === 'medium' ? ' (Orta)' : ' (Kolay)'}`, bot: level, connected: true, token: null });
+    return null;
+  }
+
+  removeSeat(room: Room, seatId: string): string | null {
+    if (room.status !== 'lobby') return 'Oyun başladı.';
+    if (seatId === room.hostId) return 'Oda sahibi çıkarılamaz.';
+    room.seats = room.seats.filter((s) => s.id !== seatId);
+    return null;
+  }
+
+  setSettings(room: Room, settings: AnySettings) {
+    const s = room.settings;
+    if (room.game === 'board') {
+      if (settings.startMoney !== undefined) s.startMoney = clamp(settings.startMoney, 500, 10000);
+      if (settings.timeLimitMin !== undefined) s.timeLimitMin = clamp(settings.timeLimitMin, 0, 240);
+      if (settings.parkingPot !== undefined) s.parkingPot = !!settings.parkingPot;
+    } else if (settings.noSeconds !== undefined) s.noSeconds = clamp(settings.noSeconds, 5, 60);
+  }
+
+  start(room: Room, fillBots?: BotLevel): string | null {
+    if (room.status === 'playing') return 'Oyun zaten başladı.';
+    const [min, max] = PLAYER_LIMITS[room.game];
+    if (fillBots) while (room.seats.length < max) this.addBot(room, fillBots);
+    if (room.seats.length < min) return `En az ${min} oyuncu gerekli. Bot ekleyebilirsin.`;
+    room.host = new GameHost(room.game, room.seats, room.settings);
+    room.status = 'playing';
+    return null;
+  }
+
+  backToLobby(room: Room) {
+    room.host = null;
+    room.status = 'lobby';
+  }
+
+  chat(room: Room, seat: Seat, text: string) {
+    const t = text.replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 200);
+    if (!t) return;
+    room.chat.push({ t: Date.now(), from: seat.id, name: seat.name, text: t });
+    if (room.chat.length > 80) room.chat.splice(0, room.chat.length - 80);
+  }
+
+  stateFor(room: Room, seatId: string | null): RoomState {
+    return {
+      code: room.code,
+      game: room.game,
+      status: room.status,
+      hostId: room.hostId,
+      me: seatId,
+      seats: room.seats.map(({ id, name, bot, connected }) => ({ id, name, bot, connected })),
+      settings: room.settings,
+      chat: room.chat.slice(-50),
+      view: room.host ? room.host.view(seatId) : null,
+      serverNow: Date.now(),
+      local: false,
+      localHumans: [],
+    };
+  }
+
+  /** Uzun süre boş kalan odaları sil */
+  sweep(now = Date.now()) {
+    for (const [code, room] of this.rooms) {
+      const anyone = room.seats.some((s) => !s.bot && s.connected);
+      if (anyone) room.lastActive = now;
+      else if (now - room.lastActive > 30 * 60 * 1000) this.rooms.delete(code);
+    }
+  }
+}
+
+function clamp(v: unknown, a: number, b: number) {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) ? Math.max(a, Math.min(b, n)) : a;
+}

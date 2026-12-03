@@ -1,0 +1,245 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { RoomState } from '../../../shared/src/index';
+import type { Conn } from '../net/conn';
+
+export const PLAYER_COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#ec4899'];
+
+export function colorOf(state: RoomState, pid: string) {
+  const i = state.seats.findIndex((s) => s.id === pid);
+  return PLAYER_COLORS[(i < 0 ? 0 : i) % PLAYER_COLORS.length];
+}
+
+export function Avatar({ name, color, size = 34 }: { name: string; color: string; size?: number }) {
+  return (
+    <div className="avatar" style={{ background: color, width: size, height: size, fontSize: size * 0.42 }}>
+      {name.replace(/^Bot\s*/, '').charAt(0).toLocaleUpperCase('tr')}
+    </div>
+  );
+}
+
+export function Modal({ children, onClose }: { children: ReactNode; onClose?: () => void }) {
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+let toastSetter: ((t: { text: string; kind: 'err' | 'info' } | null) => void) | null = null;
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+export function toast(text: string | null, kind: 'err' | 'info' = 'err') {
+  if (!text) return;
+  toastSetter?.({ text, kind });
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => toastSetter?.(null), 3200);
+}
+export function ToastHost() {
+  const [t, setT] = useState<{ text: string; kind: 'err' | 'info' } | null>(null);
+  useEffect(() => {
+    toastSetter = setT;
+    return () => void (toastSetter = null);
+  }, []);
+  if (!t) return null;
+  return <div className={'toast ' + (t.kind === 'info' ? 'info' : '')}>{t.text}</div>;
+}
+
+/** Sunucu saati ile kalan süre (ms) */
+export function useRemaining(deadline: number | null | undefined, serverNow: number) {
+  const offset = useRef(0);
+  offset.current = serverNow - Date.now();
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!deadline) return;
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [deadline]);
+  if (!deadline) return 0;
+  return Math.max(0, deadline - (now + offset.current));
+}
+
+export function TimerBar({ deadline, total, serverNow }: { deadline: number; total: number; serverNow: number }) {
+  const rem = useRemaining(deadline, serverNow);
+  return (
+    <div className="col" style={{ gap: 4 }}>
+      <div className="timer-bar">
+        <div style={{ width: `${Math.min(100, (rem / total) * 100)}%` }} />
+      </div>
+      <div className="small muted center">{Math.ceil(rem / 1000)} sn</div>
+    </div>
+  );
+}
+
+const hhmm = (t: number) => new Date(t).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+
+export function SideDrawer({ state, conn, onClose, initialTab }: { state: RoomState; conn: Conn; onClose: () => void; initialTab: 'log' | 'chat' }) {
+  const [tab, setTab] = useState<'log' | 'chat'>(state.local ? 'log' : initialTab);
+  const [text, setText] = useState('');
+  const listRef = useRef<HTMLDivElement>(null);
+  const log: { t: number; text: string }[] = state.view?.log ?? [];
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 1e9 });
+  }, [tab, log.length, state.chat.length]);
+  return (
+    <>
+      <div className="drawer-bg" onClick={onClose} />
+      <div className="drawer">
+        <div className="row" style={{ marginBottom: 10 }}>
+          <div className="tabs grow" style={{ margin: 0 }}>
+            <button className={tab === 'log' ? 'on' : ''} onClick={() => setTab('log')}>
+              📜 Hamle Geçmişi
+            </button>
+            {!state.local && (
+              <button className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')}>
+                💬 Sohbet
+              </button>
+            )}
+          </div>
+          <button className="icon-btn" onClick={onClose} aria-label="Kapat">
+            ✕
+          </button>
+        </div>
+        <div className="log-list" ref={listRef}>
+          {tab === 'log'
+            ? log.map((l, i) => (
+                <div className="log-item" key={i}>
+                  <span className="time">{hhmm(l.t)}</span>
+                  {l.text}
+                </div>
+              ))
+            : state.chat.map((m, i) => (
+                <div className="log-item chat-item" key={i}>
+                  <span className="time">{hhmm(m.t)}</span>
+                  <b style={{ color: colorOf(state, m.from) }}>{m.name}:</b> {m.text}
+                </div>
+              ))}
+          {tab === 'chat' && state.chat.length === 0 && <div className="muted center small">Henüz mesaj yok. Selam ver! 👋</div>}
+        </div>
+        {tab === 'chat' && (
+          <form
+            className="chat-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (text.trim()) conn.chat(text);
+              setText('');
+            }}
+          >
+            <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Mesaj yaz…" maxLength={200} />
+            <button className="btn primary">Gönder</button>
+          </form>
+        )}
+        {tab === 'chat' && (
+          <div className="row wrap" style={{ marginTop: 8, gap: 6 }}>
+            {['👍', '😂', '😱', '🔥', 'GG', 'Hadi ama!'].map((q) => (
+              <button key={q} className="btn small" onClick={() => conn.chat(q)}>
+                {q}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+export function TopBar({
+  state,
+  conn,
+  title,
+  status,
+  isMine,
+  onLeave,
+}: {
+  state: RoomState;
+  conn: Conn;
+  title: string;
+  status: string;
+  isMine: boolean;
+  onLeave: () => void;
+}) {
+  const [drawer, setDrawer] = useState<null | 'log' | 'chat'>(null);
+  const seenChat = useRef(state.chat.length);
+  if (drawer === 'chat') seenChat.current = state.chat.length;
+  const unread = Math.max(0, state.chat.length - seenChat.current);
+  return (
+    <>
+      <div className="topbar">
+        <button
+          className="icon-btn"
+          onClick={() => {
+            if (confirm('Oyundan çıkmak istediğine emin misin?')) onLeave();
+          }}
+          aria-label="Çık"
+        >
+          ←
+        </button>
+        <div className="col grow" style={{ gap: 2, minWidth: 0 }}>
+          <div className="title">
+            {title} {state.code && <span className="muted small">· Oda {state.code}</span>}
+          </div>
+        </div>
+        <div className={'status-pill ' + (isMine ? 'me' : '')} style={{ maxWidth: '46vw' }}>
+          {status}
+        </div>
+        <button className="icon-btn" onClick={() => setDrawer('log')} aria-label="Hamle geçmişi">
+          📜
+        </button>
+        {!state.local && (
+          <button className="icon-btn" onClick={() => setDrawer('chat')} aria-label="Sohbet">
+            💬{unread > 0 && <span className="count">{unread}</span>}
+          </button>
+        )}
+      </div>
+      {drawer && <SideDrawer state={state} conn={conn} initialTab={drawer} onClose={() => setDrawer(null)} />}
+    </>
+  );
+}
+
+export function WinnerOverlay({ state, conn, winner, onLeave }: { state: RoomState; conn: Conn; winner: string; onLeave: () => void }) {
+  const name = state.seats.find((s) => s.id === winner)?.name ?? '?';
+  const isHost = state.local || state.hostId === state.me;
+  const pieces = useRef(
+    Array.from({ length: 50 }, (_, i) => ({
+      left: Math.random() * 100,
+      delay: Math.random() * 2,
+      dur: 2.5 + Math.random() * 2,
+      color: PLAYER_COLORS[i % PLAYER_COLORS.length],
+    })),
+  );
+  return (
+    <div className="winner">
+      {pieces.current.map((p, i) => (
+        <div key={i} className="confetti" style={{ left: p.left + '%', background: p.color, animationDuration: p.dur + 's', animationDelay: p.delay + 's' }} />
+      ))}
+      <div className="trophy">🏆</div>
+      <h1 style={{ margin: 0 }}>{winner === state.me && !state.local ? 'Kazandın!' : `${name} kazandı!`}</h1>
+      <div className="muted">Tebrikler, gerçek bir baron! 🎩</div>
+      <div className="row" style={{ marginTop: 10 }}>
+        {isHost && conn.rematch && (
+          <button className="btn primary" onClick={() => conn.rematch!()}>
+            🔁 {state.local ? 'Tekrar Oyna' : 'Lobiye Dön'}
+          </button>
+        )}
+        <button className="btn" onClick={onLeave}>
+          🏠 Ana Sayfa
+        </button>
+      </div>
+      {!isHost && <div className="muted small">Oda sahibi yeni oyunu başlatabilir.</div>}
+    </div>
+  );
+}
+
+/** Aynı cihaz modunda telefonu bir sonraki oyuncuya verme ekranı */
+export function Handoff({ name, onReady }: { name: string; onReady: () => void }) {
+  return (
+    <div className="handoff">
+      <div className="big">📱➡️🙋</div>
+      <h2>Telefonu {name} oyuncusuna ver</h2>
+      <div className="muted">Diğerleri bakmasın! Kartlar gizli. 🤫</div>
+      <button className="btn primary" style={{ minWidth: 200 }} onClick={onReady}>
+        Ben {name}, hazırım
+      </button>
+    </div>
+  );
+}
