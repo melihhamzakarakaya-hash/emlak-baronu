@@ -91,7 +91,7 @@ export function GameMenu({
   serverAvailable: boolean;
 }) {
   const [code, setCode] = useState(new URLSearchParams(location.search).get('oda') ?? '');
-  const [tab, setTab] = useState<'create' | 'join' | 'local'>(serverAvailable ? (code ? 'join' : 'create') : 'local');
+  const [tab, setTab] = useState<'create' | 'join' | 'local'>(code ? 'join' : 'create');
   const [name, setName] = useState(localStorage.getItem('baron.name') ?? '');
   const meta = GAME_META[game];
   const saveName = (n: string) => {
@@ -125,9 +125,9 @@ export function GameMenu({
         </button>
       </div>
       <div className="panel col">
-        {tab !== 'local' && !serverAvailable && (
-          <div className="err">
-            Bu sürümde çevrim içi sunucu ayarlanmamış. "Aynı Cihazda" modunda botlarla veya arkadaşlarınla tek cihazda oynayabilirsin.
+        {tab === 'create' && !serverAvailable && (
+          <div className="muted small">
+            🔗 Oda senin telefonunda çalışır ve arkadaşın doğrudan sana bağlanır. Oyun bitene kadar bu sayfayı açık tut (ekranı kilitleme).
           </div>
         )}
         {tab === 'create' && (

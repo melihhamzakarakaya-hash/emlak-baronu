@@ -6,7 +6,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { Server, type Socket } from 'socket.io';
-import { RoomManager, type Room } from './rooms';
+import { RoomManager, type Room } from '../../shared/src/rooms';
 import type { BotLevel, GameType } from '../../shared/src/index';
 
 const PORT = Number(process.env.PORT) || 3001;

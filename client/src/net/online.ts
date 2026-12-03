@@ -4,12 +4,14 @@ import { Emitter, type Conn, type LiveStroke } from './conn';
 
 // Sunucu adresi: VITE_SERVER_URL (ayrı barındırma, ör. Render) yoksa aynı adres.
 const SERVER_URL = (import.meta.env.VITE_SERVER_URL as string | undefined) || undefined;
-const SESSION_KEY = 'baron.session';
+export const SESSION_KEY = 'baron.session';
 
 export interface Session {
   code: string;
   name: string;
   token: string;
+  /** Sunucusuz (eşler arası) oda */
+  p2p?: boolean;
 }
 
 export function savedSession(): Session | null {

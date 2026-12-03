@@ -27,6 +27,7 @@ emlak-baronu/
 │   ├── src/
 │   │   ├── types.ts        # Ortak tipler, Engine arayüzü, ayarlar
 │   │   ├── host.ts         # GameHost: motoru çalıştırır, botlar + zamanlayıcılar
+│   │   ├── rooms.ts        # Odalar, koltuklar, botlar, yeniden bağlanma, sohbet (sunucu + eşler arası)
 │   │   ├── util.ts         # Karıştırma, tohumlu RNG, log
 │   │   ├── deal/           # Kart Baronu
 │   │   │   ├── cards.ts    #   106 kartlık deste, renkler, kira tabloları
@@ -42,12 +43,11 @@ emlak-baronu/
 │   └── test/               # Vitest birim testleri + bot simülasyonları
 ├── server/                 # Node.js + Express + Socket.io
 │   └── src/
-│       ├── index.ts        # Socket olayları, tick döngüsü, derlenmiş istemciyi servis eder
-│       └── rooms.ts        # Odalar, koltuklar, botlar, yeniden bağlanma, sohbet
+│       └── index.ts        # Socket olayları, tick döngüsü, derlenmiş istemciyi servis eder
 ├── client/                 # React + Vite + TypeScript
 │   └── src/
 │       ├── App.tsx         # Ekran akışı (ana sayfa → oyun menüsü → lobi → oyun)
-│       ├── net/            # online.ts (Socket.io) · local.ts (aynı cihaz) · conn.ts
+│       ├── net/            # online.ts (Socket.io) · p2p.ts (sunucusuz WebRTC) · local.ts (aynı cihaz) · conn.ts
 │       ├── components/     # Home, Lobby, DealGame, DealCard, BoardGame, common
 │       └── styles.css
 ├── render.yaml             # Render (tek servis: oyun + site)
@@ -84,6 +84,18 @@ npm start          # üretim: sunucu hem oyunu hem client/dist'i servis eder (PO
 - **sim.test.ts** – botlarla onlarca tam oyun: hiçbir oyun kilitlenmemeli, kart sayısı hep 106 kalmalı, para negatife düşmemeli.
 
 ## 🌍 Ücretsiz yayına alma
+
+### Sunucusuz çevrim içi mod (varsayılan, hiçbir kurulum gerekmez)
+
+Site bir oyun sunucusuna bağlı değilse (ör. sadece GitHub Pages), "Oda Oluştur / Odaya Katıl" **eşler arası (WebRTC)** çalışır:
+oda kuranın tarayıcısı sunucu görevi görür (sunucudaki `RoomManager` + `GameHost` kodu aynen orada çalışır), diğerleri ona doğrudan bağlanır.
+Eşleşme için ücretsiz PeerJS sinyal sunucusu kullanılır. Üç oyunun hepsi, botlar, sohbet ve yeniden bağlanma bu modda da çalışır.
+
+- Oda kuran kişi oyun bitene kadar sayfayı açık tutmalı (ekranı kilitlemesin); kapatırsa oda kapanır.
+- Kurallar oda sahibinin tarayıcısında işler; tam hile koruması için aşağıdaki gerçek sunucuyu (Render) kullan.
+- Bazı mobil operatör ağlarında doğrudan bağlantı kurulamayabilir; o durumda Wi‑Fi dene veya Render kur.
+
+Render sunucusu kurulup `VITE_SERVER_URL` verildiğinde site otomatik olarak gerçek sunucuyu kullanır.
 
 ### Seçenek A (önerilen): Render – tek servis
 

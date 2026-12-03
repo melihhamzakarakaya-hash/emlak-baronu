@@ -3,6 +3,7 @@ import type { AnySettings, GameType, RoomState } from '../../shared/src/index';
 import type { Conn } from './net/conn';
 import { OnlineConn, savedSession, serverConfigured } from './net/online';
 import { LocalConn, type LocalPlayer } from './net/local';
+import { PeerHostConn, PeerGuestConn } from './net/p2p';
 import { Home, GameMenu } from './components/Home';
 import { Lobby, LocalSetup } from './components/Lobby';
 import { Handoff, ToastHost, toast } from './components/common';
@@ -52,6 +53,7 @@ export default function App() {
       } else {
         setConn(c);
         setScreen({ s: 'room' });
+        history.replaceState(null, '', location.pathname);
       }
     } catch (e: any) {
       c.leave();
@@ -60,10 +62,42 @@ export default function App() {
     setBusy(false);
   };
 
+  /** Sunucusuz çevrim içi: oda kuranın telefonu oyunu yönetir (WebRTC) */
+  const withPeer = async (make: () => Promise<PeerHostConn | PeerGuestConn | string>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const c = await make();
+      if (typeof c === 'string') setError(c);
+      else {
+        c.onStatus = setOnline;
+        setOnline(true);
+        setConn(c);
+        setScreen({ s: 'room' });
+        history.replaceState(null, '', location.pathname); // yenilenince "Devam Et" çıksın
+      }
+    } catch (e: any) {
+      setError(e?.message ?? 'Bağlantı hatası');
+    }
+    setBusy(false);
+  };
+
+  const createRoom = (game: GameType, name: string) =>
+    serverAvailable ? withOnline((c) => c.create(game, name)) : withPeer(() => PeerHostConn.create(game, name));
+  const joinRoom = (code: string, name: string, token?: string, p2p = !serverAvailable) => {
+    // Aynı odaya geri dönülüyorsa kayıtlı anahtarla aynı koltuğa otur
+    const sess = savedSession();
+    if (!token && sess?.code === code) {
+      token = sess.token;
+      p2p = sess.p2p ?? p2p;
+    }
+    return p2p ? withPeer(() => PeerGuestConn.join(code, name, token)) : withOnline((c) => c.join(code, name, token));
+  };
+
   const resume = () => {
     const sess = savedSession();
     if (!sess) return;
-    withOnline((c) => c.join(sess.code, sess.name, sess.token));
+    joinRoom(sess.code, sess.name, sess.token, !!sess.p2p);
   };
 
   let body: JSX.Element;
@@ -80,8 +114,8 @@ export default function App() {
         error={error}
         serverAvailable={serverAvailable}
         onBack={() => setScreen({ s: 'home' })}
-        onCreate={(name) => withOnline((c) => c.create(screen.game, name))}
-        onJoin={(code, name) => withOnline((c) => c.join(code, name))}
+        onCreate={(name) => createRoom(screen.game, name)}
+        onJoin={(code, name) => joinRoom(code, name)}
         onLocal={() => setScreen({ s: 'localSetup', game: screen.game })}
       />
     );

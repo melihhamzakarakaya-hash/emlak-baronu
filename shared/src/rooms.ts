@@ -1,17 +1,18 @@
 // Oda yönetimi: oluştur, katıl, botlar, yeniden bağlanma, sohbet
-import { randomBytes, randomInt } from 'node:crypto';
-import {
-  GameHost,
-  DEFAULT_SETTINGS,
-  PLAYER_LIMITS,
-  NO_BOTS,
-  type AnySettings,
-  type BotLevel,
-  type ChatMsg,
-  type GameType,
-  type RoomState,
-  type SeatInfo,
-} from '../../shared/src/index';
+// Sunucu (Socket.io) ve tarayıcıdaki eşler arası oda sahibi (WebRTC) aynı kodu kullanır.
+import { GameHost } from './host';
+import { DEFAULT_SETTINGS, PLAYER_LIMITS, NO_BOTS, type AnySettings, type BotLevel, type ChatMsg, type GameType, type RoomState, type SeatInfo } from './types';
+
+function randomHex(bytes: number): string {
+  const a = new Uint8Array(bytes);
+  globalThis.crypto.getRandomValues(a);
+  return [...a].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+function randomInt(min: number, max: number): number {
+  const a = new Uint32Array(1);
+  globalThis.crypto.getRandomValues(a);
+  return min + (a[0] % (max - min));
+}
 
 export interface Seat extends SeatInfo {
   token: string | null; // insan oyuncunun yeniden bağlanma anahtarı
@@ -27,7 +28,7 @@ export interface Room {
   chat: ChatMsg[];
   host: GameHost | null;
   lastActive: number;
-  sockets: Map<string, string>; // socketId → seatId
+  sockets: Map<string, string>; // bağlantı kimliği → seatId
 }
 
 const BOT_NAMES = ['Bot Ayşe', 'Bot Mehmet', 'Bot Zeynep', 'Bot Can', 'Bot Elif', 'Bot Kerem'];
@@ -44,7 +45,7 @@ export class RoomManager {
   }
 
   private newSeatId() {
-    return 's' + ++this.seatSeq + randomBytes(3).toString('hex');
+    return 's' + ++this.seatSeq + randomHex(3);
   }
 
   static cleanName(name: unknown): string | null {
@@ -53,9 +54,9 @@ export class RoomManager {
     return n.length >= 1 ? n : null;
   }
 
-  create(game: GameType, name: string): { room: Room; seat: Seat } {
-    const code = this.newCode();
-    const seat: Seat = { id: this.newSeatId(), name, bot: null, connected: true, token: randomBytes(12).toString('hex') };
+  create(game: GameType, name: string, fixedCode?: string): { room: Room; seat: Seat } {
+    const code = fixedCode ?? this.newCode();
+    const seat: Seat = { id: this.newSeatId(), name, bot: null, connected: true, token: randomHex(12) };
     const room: Room = {
       code,
       game,
@@ -87,7 +88,7 @@ export class RoomManager {
     if (room.status !== 'lobby') return { error: 'Oyun başladı. Sadece kopan oyuncular aynı takma adla dönebilir.' };
     const [, max] = PLAYER_LIMITS[room.game];
     if (room.seats.length >= max) return { error: `Oda dolu (en fazla ${max} oyuncu).` };
-    const seat: Seat = { id: this.newSeatId(), name, bot: null, connected: true, token: randomBytes(12).toString('hex') };
+    const seat: Seat = { id: this.newSeatId(), name, bot: null, connected: true, token: randomHex(12) };
     room.seats.push(seat);
     return { room, seat };
   }
