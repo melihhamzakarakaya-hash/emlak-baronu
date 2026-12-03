@@ -84,9 +84,9 @@ export function GameMenu({
   error: string | null;
   serverAvailable: boolean;
 }) {
-  const [tab, setTab] = useState<'create' | 'join' | 'local'>(serverAvailable ? 'create' : 'local');
-  const [name, setName] = useState(localStorage.getItem('baron.name') ?? '');
   const [code, setCode] = useState(new URLSearchParams(location.search).get('oda') ?? '');
+  const [tab, setTab] = useState<'create' | 'join' | 'local'>(serverAvailable ? (code ? 'join' : 'create') : 'local');
+  const [name, setName] = useState(localStorage.getItem('baron.name') ?? '');
   const meta = GAME_META[game];
   const saveName = (n: string) => {
     setName(n);

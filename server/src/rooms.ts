@@ -95,7 +95,7 @@ export class RoomManager {
     if (room.status !== 'lobby') return 'Oyun başladı.';
     const [, max] = PLAYER_LIMITS[room.game];
     if (room.seats.length >= max) return 'Oda dolu.';
-    const used = new Set(room.seats.map((s) => s.name));
+    const used = new Set(room.seats.map((s) => s.name.replace(/\s*\((Kolay|Orta)\)$/, '')));
     const name = BOT_NAMES.find((n) => !used.has(n)) ?? 'Bot ' + (room.seats.length + 1);
     room.seats.push({ id: this.newSeatId(), name: `${name}${level === 'medium' ? ' (Orta)' : ' (Kolay)'}`, bot: level, connected: true, token: null });
     return null;

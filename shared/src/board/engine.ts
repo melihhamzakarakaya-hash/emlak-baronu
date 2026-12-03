@@ -67,6 +67,8 @@ export interface BoardState {
   debts: Debt[];
   trades: Trade[];
   tradeSeq: number;
+  turnCount: number;
+  botTradeAt: Record<string, number>;
   pot: number;
   chance: number[];
   chest: number[];
@@ -336,6 +338,7 @@ function nextTurn(s: BoardState, ctx: Ctx) {
     if (!s.players[i].bankrupt) break;
   }
   s.turn = i;
+  s.turnCount++;
   const p = cur(s);
   p.doubles = 0;
   s.canRollAgain = false;
@@ -748,6 +751,8 @@ export const boardEngine: Engine<BoardState, BoardAction, BoardSettings> = {
       debts: [],
       trades: [],
       tradeSeq: 0,
+      turnCount: 0,
+      botTradeAt: {},
       pot: 0,
       chance: shuffle(CHANCE.map((c) => c.id), ctx.rng),
       chest: shuffle(CHEST.map((c) => c.id), ctx.rng),

@@ -16,16 +16,22 @@ function groupProgress(s: BoardState, pid: string, sq: number) {
   return { mine, others, size: all.length, completes: mine + 1 === all.length && others === 0 };
 }
 
-function offerValue(s: BoardState, o: Offer, receiver: string) {
+/** Alan taraf için teklifin değeri */
+function gainValue(s: BoardState, o: Offer, receiver: string) {
   let v = o.money + o.jailCards * 50;
   for (const sq of o.props) {
     const price = SQUARES[sq].price!;
-    const mort = s.own[sq].mortgaged;
-    let val = mort ? price * 0.5 : price;
-    const gp = groupProgress(s, receiver, sq);
-    if (gp.completes) val *= 2;
+    let val = s.own[sq].mortgaged ? price * 0.5 : price;
+    if (groupProgress(s, receiver, sq).completes) val *= 1.5;
     v += val;
   }
+  return v;
+}
+
+/** Veren taraf için kaybın değeri */
+function lossValue(s: BoardState, o: Offer) {
+  let v = o.money + o.jailCards * 50;
+  for (const sq of o.props) v += s.own[sq].mortgaged ? SQUARES[sq].price! * 0.5 : SQUARES[sq].price!;
   return v;
 }
 
@@ -44,11 +50,11 @@ export function boardBot(s: BoardState, pid: string, level: BotLevel, ctx: Ctx):
   // 1) Gelen takas teklifleri
   const trade = s.trades.find((t) => t.to === pid);
   if (trade && s.phase !== 'auction') {
-    const receive = offerValue(s, trade.give, pid);
-    const give = offerValue(s, trade.get, trade.from);
-    const ratio = level === 'medium' ? 1.25 : 1.0;
+    const receive = gainValue(s, trade.give, pid);
+    const give = lossValue(s, trade.get);
+    const ratio = level === 'medium' ? 1.2 : 1.0;
     const danger = level === 'medium' && blocksMonopoly(s, pid, trade.from, trade.get.props);
-    const ok = receive >= give * (danger ? 2.2 : ratio) && me.money - trade.get.money >= 0;
+    const ok = receive >= give * ratio * (danger ? 1.6 : 1) && me.money - trade.get.money >= 0;
     return { type: ok ? 'acceptTrade' : 'rejectTrade', id: trade.id };
   }
 
@@ -140,7 +146,35 @@ export function boardBot(s: BoardState, pid: string, level: BotLevel, ctx: Ctx):
     }
   }
 
+  // 7) Orta bot: grubu tamamlamak için takas teklif et (birkaç turda bir)
+  if (level === 'medium' && (s.phase === 'roll' || s.phase === 'action')) {
+    const offer = proposeTrade(s, pid);
+    if (offer) return offer;
+  }
+
   if (s.phase === 'roll') return { type: 'roll' };
   if (s.phase === 'action') return { type: 'endTurn' };
+  return null;
+}
+
+function proposeTrade(s: BoardState, pid: string): BoardAction | null {
+  const me = bp(s, pid)!;
+  if (s.trades.some((t) => t.from === pid)) return null;
+  if (s.turnCount - (s.botTradeAt[pid] ?? -99) < 4) return null;
+  for (const [g, squares] of Object.entries(GROUPS)) {
+    if (!squares) continue;
+    const mine = squares.filter((i) => s.own[i].owner === pid);
+    const missing = squares.filter((i) => s.own[i].owner !== pid);
+    if (missing.length !== 1 || mine.length === 0) continue;
+    const sq = missing[0];
+    const owner = s.own[sq].owner;
+    if (!owner || groupHasHouses(s, sq)) continue;
+    const price = SQUARES[sq].price!;
+    const money = Math.min(Math.round(price * 2), me.money - 200);
+    if (money < price * 1.3) continue;
+    s.botTradeAt[pid] = s.turnCount;
+    void g;
+    return { type: 'propose', to: owner, give: { money, props: [], jailCards: 0 }, get: { money: 0, props: [sq], jailCards: 0 } };
+  }
   return null;
 }

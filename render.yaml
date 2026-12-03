@@ -1,0 +1,12 @@
+# Render Blueprint: tek ücretsiz servis hem oyun sunucusunu hem de siteyi sunar.
+services:
+  - type: web
+    name: emlak-baronu
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: 22

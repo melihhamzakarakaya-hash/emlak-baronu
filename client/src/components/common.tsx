@@ -9,10 +9,17 @@ export function colorOf(state: RoomState, pid: string) {
   return PLAYER_COLORS[(i < 0 ? 0 : i) % PLAYER_COLORS.length];
 }
 
+/** Avatar/piyon harfi: "Oyuncu 2" → 2, "Bot 3 (Orta)" → 3, "Melih" → M */
+export function initialOf(name: string) {
+  const n = name.replace(/\s*\((Kolay|Orta)\)$/, '');
+  const num = n.match(/(\d+)$/);
+  return num ? num[1] : n.replace(/^Bot\s*/, '').charAt(0).toLocaleUpperCase('tr');
+}
+
 export function Avatar({ name, color, size = 34 }: { name: string; color: string; size?: number }) {
   return (
     <div className="avatar" style={{ background: color, width: size, height: size, fontSize: size * 0.42 }}>
-      {name.replace(/^Bot\s*/, '').charAt(0).toLocaleUpperCase('tr')}
+      {initialOf(name)}
     </div>
   );
 }
