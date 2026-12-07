@@ -65,7 +65,6 @@ export function Home({ onPick, onResume }: { onPick: (g: GameType) => void; onRe
         <ol className="muted" style={{ margin: '8px 0 0', paddingLeft: 20, lineHeight: 1.7 }}>
           <li>Bir oyun seç, oda oluştur ve 6 haneli kodu arkadaşlarınla paylaş.</li>
           <li>Eksik oyuncu yerine bot ekleyebilirsin (Kolay / Orta / Zor).</li>
-          <li>Tek telefonda mı? "Aynı Cihazda Oyna" ile sırayla oynayın.</li>
           <li>Bağlantın koparsa aynı takma adla aynı odaya dön, kaldığın yerden devam et.</li>
         </ol>
       </div>
@@ -129,7 +128,6 @@ export function GameMenu({
   onBack,
   onCreate,
   onJoin,
-  onLocal,
   busy,
   error,
   serverAvailable,
@@ -138,13 +136,12 @@ export function GameMenu({
   onBack: () => void;
   onCreate: (name: string) => void;
   onJoin: (code: string, name: string) => void;
-  onLocal: () => void;
   busy: boolean;
   error: string | null;
   serverAvailable: boolean;
 }) {
   const [code, setCode] = useState(new URLSearchParams(location.search).get('oda') ?? '');
-  const [tab, setTab] = useState<'create' | 'join' | 'local'>(code ? 'join' : 'create');
+  const [tab, setTab] = useState<'create' | 'join'>(code ? 'join' : 'create');
   const [name, setName] = useState(localStorage.getItem('baron.name') ?? '');
   const meta = GAME_META[game];
   const saveName = (n: string) => {
@@ -172,9 +169,6 @@ export function GameMenu({
         </button>
         <button className={tab === 'join' ? 'on' : ''} onClick={() => setTab('join')}>
           Odaya Katıl
-        </button>
-        <button className={tab === 'local' ? 'on' : ''} onClick={() => setTab('local')}>
-          Aynı Cihazda
         </button>
       </div>
       <div className="panel col">
@@ -221,16 +215,6 @@ export function GameMenu({
               {busy ? 'Katılıyor…' : '🚪 Odaya Katıl'}
             </button>
           </form>
-        )}
-        {tab === 'local' && (
-          <div className="col">
-            <div className="muted">
-              Tek telefonda sırayla oynayın. Sıra değişince ekran "Telefonu ver" der; kartlar gizli kalır. İstersen sadece botlara karşı da oynayabilirsin. İnternet gerekmez.
-            </div>
-            <button className="btn mint block" onClick={onLocal}>
-              📱 Oyuncuları Ayarla
-            </button>
-          </div>
         )}
         {error && <div className="err">{error}</div>}
       </div>

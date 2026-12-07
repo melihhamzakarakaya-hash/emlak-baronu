@@ -4,7 +4,7 @@ export type Listener = (s: RoomState) => void;
 
 /** Çevrim içi ve aynı-cihaz modlarının ortak arayüzü */
 export interface Conn {
-  readonly kind: 'online' | 'local';
+  readonly kind: 'online';
   state: RoomState | null;
   subscribe(fn: Listener): () => void;
   /** Hamle gönder. Yerel modda asPid ile başka bir yerel oyuncu adına. */

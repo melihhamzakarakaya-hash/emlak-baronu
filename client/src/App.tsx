@@ -1,17 +1,16 @@
 import { useEffect, useState } from 'react';
-import type { AnySettings, GameType, RoomState } from '../../shared/src/index';
+import type { GameType, RoomState } from '../../shared/src/index';
 import type { Conn } from './net/conn';
 import { OnlineConn, savedSession, serverConfigured } from './net/online';
-import { LocalConn, type LocalPlayer } from './net/local';
 import { PeerHostConn, PeerGuestConn } from './net/p2p';
 import { Home, GameMenu } from './components/Home';
-import { Lobby, LocalSetup } from './components/Lobby';
-import { Handoff, ToastHost, toast } from './components/common';
+import { Lobby } from './components/Lobby';
+import { ToastHost, toast } from './components/common';
 import { DealGame } from './components/DealGame';
 import { BoardGame } from './components/BoardGame';
 import { CizGame } from './components/CizGame';
 
-type Screen = { s: 'home' } | { s: 'menu'; game: GameType } | { s: 'localSetup'; game: GameType } | { s: 'room' };
+type Screen = { s: 'home' } | { s: 'menu'; game: GameType } | { s: 'room' };
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>(() => {
@@ -102,7 +101,7 @@ export default function App() {
 
   let body: JSX.Element;
   if (screen.s === 'room' && conn && state) {
-    if (state.status === 'lobby' && !state.local) body = <Lobby state={state} conn={conn} onLeave={leave} />;
+    if (state.status === 'lobby') body = <Lobby state={state} conn={conn} onLeave={leave} />;
     else body = <GameView state={state} conn={conn} onLeave={leave} />;
   } else if (screen.s === 'room') {
     body = <div className="page center muted">Bağlanıyor…</div>;
@@ -116,18 +115,6 @@ export default function App() {
         onBack={() => setScreen({ s: 'home' })}
         onCreate={(name) => createRoom(screen.game, name)}
         onJoin={(code, name) => joinRoom(code, name)}
-        onLocal={() => setScreen({ s: 'localSetup', game: screen.game })}
-      />
-    );
-  } else if (screen.s === 'localSetup') {
-    body = (
-      <LocalSetup
-        game={screen.game}
-        onBack={() => setScreen({ s: 'menu', game: screen.game })}
-        onStart={(players: LocalPlayer[], settings: AnySettings) => {
-          setConn(new LocalConn(screen.game, players, settings));
-          setScreen({ s: 'room' });
-        }}
       />
     );
   } else {
@@ -152,26 +139,9 @@ export default function App() {
 }
 
 function GameView({ state, conn, onLeave }: { state: RoomState; conn: Conn; onLeave: () => void }) {
-  // Aynı cihaz modu: sıradaki insan oyuncuya telefonu ver
-  const local = conn instanceof LocalConn ? conn : null;
-  const desired = local?.pickViewer() ?? null;
-  const needHandoff = !!local && !!desired && desired !== local.viewer;
-  useEffect(() => {
-    if (!local || !needHandoff) return;
-    // Tahta oyununda gizli bilgi yok, kart oyununda tek insan varsa da el değiştirmeye gerek yok
-    if (state.game === 'board' || state.localHumans.length <= 1) local.setViewer(desired!);
-  }, [local, needHandoff, desired, state.game, state.localHumans.length]);
-
   if (!state.view) return <div className="page center muted">Yükleniyor…</div>;
   const Game = state.game === 'deal' ? DealGame : state.game === 'ciz' ? CizGame : BoardGame;
-  return (
-    <>
-      <Game state={state} conn={conn} onLeave={onLeave} />
-      {needHandoff && state.game !== 'board' && state.localHumans.length > 1 && (
-        <Handoff name={state.seats.find((s) => s.id === desired)!.name} onReady={() => local!.setViewer(desired!)} />
-      )}
-    </>
-  );
+  return <Game state={state} conn={conn} onLeave={onLeave} />;
 }
 
 export { toast };

@@ -274,16 +274,3 @@ export function WinnerOverlay({ state, conn, winner, onLeave }: { state: RoomSta
   );
 }
 
-/** Aynı cihaz modunda telefonu bir sonraki oyuncuya verme ekranı */
-export function Handoff({ name, onReady }: { name: string; onReady: () => void }) {
-  return (
-    <div className="handoff">
-      <div className="big">📱➡️🙋</div>
-      <h2>Telefonu {name} oyuncusuna ver</h2>
-      <div className="muted">Diğerleri bakmasın, gizli bilgi var! 🤫</div>
-      <button className="btn primary" style={{ minWidth: 200 }} onClick={onReady}>
-        Ben {name}, hazırım
-      </button>
-    </div>
-  );
-}

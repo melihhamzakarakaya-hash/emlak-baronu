@@ -10,7 +10,6 @@ Tarayıcıda çalışan, mobil uyumlu, çok oyunculu üç oyun:
 
 - Üyelik yok: **6 haneli oda kodu + takma ad** yeter. Davet bağlantısı (`?oda=123456`) da çalışır.
 - Boş yerler **bot** ile doldurulabilir (Kolay / Orta).
-- **Aynı cihazda oyna**: tek telefonda sırayla; kart oyununda sıra değişince "Telefonu X'e ver" ekranı çıkar, eller gizli kalır.
 - **Hile yapılamaz**: oyun durumu ve tüm kurallar sunucuda. İstemci yalnızca hamle gönderir ve sadece kendi görmesi gereken durumu alır (rakiplerin eli istemciye hiç gönderilmez).
 - **Kopma/yeniden bağlanma**: aynı takma adla aynı odaya katılınca kaldığın yerden devam edersin (sayfa yenilenirse otomatik döner). Kopan oyuncu 30 sn içinde dönmezse sırası geldiğinde yerine kolay bot oynar.
 - Oyun içi **sohbet** ve **hamle geçmişi** paneli.
@@ -47,7 +46,7 @@ emlak-baronu/
 ├── client/                 # React + Vite + TypeScript
 │   └── src/
 │       ├── App.tsx         # Ekran akışı (ana sayfa → oyun menüsü → lobi → oyun)
-│       ├── net/            # online.ts (Socket.io) · p2p.ts (sunucusuz WebRTC) · local.ts (aynı cihaz) · conn.ts
+│       ├── net/            # online.ts (Socket.io) · p2p.ts (sunucusuz WebRTC) · conn.ts
 │       ├── components/     # Home, Lobby, DealGame, DealCard, BoardGame, common
 │       └── styles.css
 ├── render.yaml             # Render (tek servis: oyun + site)

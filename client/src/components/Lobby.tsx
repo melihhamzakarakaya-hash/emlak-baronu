@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
-import { PLAYER_LIMITS, DEFAULT_SETTINGS, NO_BOTS, type AnySettings, type BotLevel, type GameType, type RoomState } from '../../../shared/src/index';
+import { PLAYER_LIMITS, NO_BOTS, type AnySettings, type BotLevel, type GameType, type RoomState } from '../../../shared/src/index';
 import type { Conn } from '../net/conn';
-import type { LocalPlayer } from '../net/local';
 import { Avatar, PLAYER_COLORS, toast } from './common';
 import { GAME_META } from './Home';
 
@@ -219,68 +218,3 @@ export function Lobby({ state, conn, onLeave }: { state: RoomState; conn: Conn; 
   );
 }
 
-export function LocalSetup({ game, onBack, onStart }: { game: GameType; onBack: () => void; onStart: (players: LocalPlayer[], s: AnySettings) => void }) {
-  const [min, max] = PLAYER_LIMITS[game];
-  const myName = localStorage.getItem('baron.name') || 'Oyuncu 1';
-  const [players, setPlayers] = useState<LocalPlayer[]>([
-    { name: myName, bot: null },
-    { name: 'Oyuncu 2', bot: null },
-  ]);
-  // Aynı cihazda "telefonu ver" ekranı süre yemesin: tur süresi varsayılan kapalı
-  const [settings, setSettings] = useState<AnySettings>({ ...DEFAULT_SETTINGS[game], ...(game === 'deal' ? { turnSeconds: 0 } : {}) });
-  const upd = (i: number, p: Partial<LocalPlayer>) => setPlayers(players.map((x, j) => (j === i ? { ...x, ...p } : x)));
-  const noBots = NO_BOTS.includes(game);
-  const valid = players.length >= min && players.every((p) => p.name.trim()) && players.some((p) => !p.bot);
-  return (
-    <div className="page" style={{ maxWidth: 560 }}>
-      <button className="back" onClick={onBack}>
-        ← Geri
-      </button>
-      <h2 style={{ marginTop: 0 }}>📱 Aynı Cihazda – {GAME_META[game].title}</h2>
-      <div className="panel col">
-        {players.map((p, i) => (
-          <div className="row" key={i}>
-            <Avatar name={p.name || '?'} color={PLAYER_COLORS[i]} />
-            <input value={p.name} maxLength={16} onChange={(e) => upd(i, { name: e.target.value })} disabled={!!p.bot} />
-            {!noBots && <select
-              style={{ width: 120, flex: 'none' }}
-              value={p.bot ?? 'human'}
-              onChange={(e) => {
-                const v = e.target.value;
-                upd(i, v === 'human' ? { bot: null, name: `Oyuncu ${i + 1}` } : { bot: v as BotLevel, name: `Bot ${i + 1} (${BOT_NAME[v as BotLevel]})` });
-              }}
-            >
-              <option value="human">İnsan</option>
-              <option value="easy">Bot Kolay</option>
-              <option value="medium">Bot Orta</option>
-              <option value="hard">Bot Zor</option>
-            </select>}
-            {players.length > min && (
-              <button className="btn small" onClick={() => setPlayers(players.filter((_, j) => j !== i))}>
-                ✕
-              </button>
-            )}
-          </div>
-        ))}
-        {players.length < max && (
-          <div className="row">
-            <button className="btn small grow" onClick={() => setPlayers([...players, { name: `Oyuncu ${players.length + 1}`, bot: null }])}>
-              + İnsan
-            </button>
-            {!noBots && <button className="btn small grow" onClick={() => setPlayers([...players, { name: `Bot ${players.length + 1} (Orta)`, bot: 'medium' }])}>
-              + Bot
-            </button>}
-          </div>
-        )}
-      </div>
-      <div className="panel" style={{ marginTop: 14 }}>
-        <b>Ayarlar</b>
-        <SettingsEditor game={game} settings={settings} onChange={(s) => setSettings({ ...settings, ...s })} />
-      </div>
-      <button className="btn primary block" style={{ marginTop: 16 }} disabled={!valid} onClick={() => onStart(players, settings)}>
-        🚀 Başlat
-      </button>
-      {!players.some((p) => !p.bot) && <div className="muted small center">En az bir insan oyuncu olmalı.</div>}
-    </div>
-  );
-}

@@ -1,4 +1,4 @@
-// Baron service worker: çevrim dışı açılış ("Aynı cihazda" modu internetsiz çalışır).
+// Baron service worker: uygulama gibi kurulum ve hızlı açılış (internet kesilse de sayfa açılır).
 // Sayfa: önce ağ, olmazsa önbellek. Derlenmiş dosyalar (adında hash var): önce önbellek.
 const CACHE = 'baron-v1';
 const SCOPE = self.registration.scope;
