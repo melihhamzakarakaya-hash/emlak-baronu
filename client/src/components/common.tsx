@@ -169,8 +169,31 @@ export function TopBar({
   const seenChat = useRef(state.chat.length);
   if (drawer === 'chat') seenChat.current = state.chat.length;
   const unread = Math.max(0, state.chat.length - seenChat.current);
+  // Sıra bana geçince üstte "Sıra sende" bildirimi
+  const [banner, setBanner] = useState(0);
+  const lastTurnKey = useRef<string | null>(null);
+  useEffect(() => {
+    const key = isMine ? 'me:' + state.me : 'other';
+    if (isMine && key !== lastTurnKey.current && !state.view?.winner) {
+      setBanner((b) => b + 1);
+      try {
+        navigator.vibrate?.(120);
+      } catch {}
+    }
+    lastTurnKey.current = key;
+  }, [isMine, state.me]);
+  useEffect(() => {
+    if (!banner) return;
+    const id = setTimeout(() => setBanner(0), 2800);
+    return () => clearTimeout(id);
+  }, [banner]);
   return (
     <>
+      {banner > 0 && (
+        <div key={banner} className="turn-banner" onClick={() => setBanner(0)} role="status">
+          🎯 Sıra sende!
+        </div>
+      )}
       <div className="topbar">
         <button
           className="icon-btn"

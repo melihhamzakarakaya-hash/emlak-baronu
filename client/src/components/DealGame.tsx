@@ -31,24 +31,6 @@ type Flow =
 
 const cname = (c: DealCard) => (c.kind === 'property' ? c.name : c.kind === 'action' ? ACTION_INFO[c.action!].name : c.name);
 
-function SetChips({ p }: { p: VPlayer }) {
-  return (
-    <div className="setchips">
-      {COLORS.filter((c) => p.sets[c]?.cards.length).map((c) => (
-        <div
-          key={c}
-          className={'setchip ' + (p.complete.includes(c) ? 'full' : '')}
-          style={{ background: COLOR_INFO[c].hex }}
-          title={COLOR_INFO[c].name}
-        >
-          {p.sets[c]!.cards.length}/{COLOR_INFO[c].setSize}
-        </div>
-      ))}
-      {Object.keys(p.sets).length === 0 && <span className="muted small">Mülk yok</span>}
-    </div>
-  );
-}
-
 function PropArea({ p, onWild }: { p: VPlayer; onWild?: (c: DealCard, from: Color) => void }) {
   const colors = COLORS.filter((c) => p.sets[c]);
   if (!colors.length) return <div className="muted small" style={{ padding: 8 }}>Henüz mülk yok. Mülk kartlarını buraya oyna.</div>;
@@ -87,6 +69,61 @@ function PropArea({ p, onWild }: { p: VPlayer; onWild?: (c: DealCard, from: Colo
         );
       })}
     </div>
+  );
+}
+
+/** Koyu set renklerini koyu zeminde okunur yap */
+function labelColor(hex: string) {
+  const n = parseInt(hex.slice(1), 16);
+  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum < 0.35 ? '#cbd5e1' : hex;
+}
+
+/** Rakibin yere açtığı kartlar: mülk setleri + banka, masada küçük kartlar olarak */
+function OppTable({ p }: { p: VPlayer }) {
+  const colors = COLORS.filter((c) => p.sets[c]?.cards.length);
+  return (
+    <>
+      {colors.length ? (
+        <div className="opp-table">
+          {colors.map((c) => {
+            const g = p.sets[c]!;
+            const full = isComplete(g, c);
+            return (
+              <div key={c} className={'prop-group ' + (full ? 'full' : '')} title={`${COLOR_INFO[c].name} · kira ${rentFor(p, c)}M`}>
+                <div className="glabel" style={{ color: labelColor(COLOR_INFO[c].hex) }}>
+                  {g.cards.length}/{COLOR_INFO[c].setSize} {full && '✓'}
+                </div>
+                <div className="stack">
+                  {g.cards.map((card) => (
+                    <DealCardView key={card.id} card={card} mini asColor={c} />
+                  ))}
+                </div>
+                {(g.house || g.hotel) && (
+                  <div className="bldg">
+                    {g.house && '🏠'}
+                    {g.hotel && '🏨'}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="empty-table">Masada mülk yok</div>
+      )}
+      {p.bank.length > 0 && (
+        <div className="opp-bank">
+          {[...p.bank]
+            .sort((a, b) => b.value - a.value)
+            .map((c) => (
+              <span key={c.id} className={'money-chip ' + (c.kind !== 'money' ? 'act' : '')} title={c.name}>
+                {c.value}M
+              </span>
+            ))}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -266,7 +303,7 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
                 <span>🏦 {p.bankTotal}M</span>
                 <span>⭐ {p.complete.length}/3</span>
               </div>
-              <SetChips p={p} />
+              <OppTable p={p} />
             </button>
           ))}
         </div>
