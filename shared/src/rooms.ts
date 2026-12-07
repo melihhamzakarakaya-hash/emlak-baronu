@@ -33,6 +33,8 @@ export interface Room {
 
 const BOT_NAMES = ['Bot Ayşe', 'Bot Mehmet', 'Bot Zeynep', 'Bot Can', 'Bot Elif', 'Bot Kerem'];
 
+const BOT_LABEL: Record<string, string> = { easy: 'Kolay', medium: 'Orta', hard: 'Zor' };
+
 export class RoomManager {
   rooms = new Map<string, Room>();
   private seatSeq = 0;
@@ -98,9 +100,9 @@ export class RoomManager {
     if (NO_BOTS.includes(room.game)) return 'Bu oyunda bot yok; arkadaşını davet et!';
     const [, max] = PLAYER_LIMITS[room.game];
     if (room.seats.length >= max) return 'Oda dolu.';
-    const used = new Set(room.seats.map((s) => s.name.replace(/\s*\((Kolay|Orta)\)$/, '')));
+    const used = new Set(room.seats.map((s) => s.name.replace(/\s*\((Kolay|Orta|Zor)\)$/, '')));
     const name = BOT_NAMES.find((n) => !used.has(n)) ?? 'Bot ' + (room.seats.length + 1);
-    room.seats.push({ id: this.newSeatId(), name: `${name}${level === 'medium' ? ' (Orta)' : ' (Kolay)'}`, bot: level, connected: true, token: null });
+    room.seats.push({ id: this.newSeatId(), name: `${name} (${BOT_LABEL[level] ?? 'Kolay'})`, bot: level, connected: true, token: null });
     return null;
   }
 
@@ -121,7 +123,10 @@ export class RoomManager {
       if (settings.rounds !== undefined) s.rounds = clamp(settings.rounds, 1, 10);
       if (settings.drawSeconds !== undefined) s.drawSeconds = clamp(settings.drawSeconds, 30, 180);
       if (settings.customWords !== undefined) s.customWords = String(settings.customWords).slice(0, 2000);
-    } else if (settings.noSeconds !== undefined) s.noSeconds = clamp(settings.noSeconds, 5, 60);
+    } else {
+      if (settings.noSeconds !== undefined) s.noSeconds = clamp(settings.noSeconds, 5, 60);
+      if (settings.turnSeconds !== undefined) s.turnSeconds = settings.turnSeconds ? clamp(settings.turnSeconds, 20, 600) : 0;
+    }
   }
 
   start(room: Room, fillBots?: BotLevel): string | null {

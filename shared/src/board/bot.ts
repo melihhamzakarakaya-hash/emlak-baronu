@@ -4,7 +4,7 @@ import { SQUARES, GROUPS, JAIL_FINE } from './data';
 import { bp, groupHasHouses, ownsGroup, type BoardAction, type BoardState, type Offer } from './engine';
 
 function reserve(level: BotLevel) {
-  return level === 'medium' ? 150 : 60;
+  return level !== 'easy' ? 150 : 60;
 }
 
 /** Bu kareyi almak bir grubu tamamlıyor mu / ne kadar yaklaştırıyor? */
@@ -52,8 +52,8 @@ export function boardBot(s: BoardState, pid: string, level: BotLevel, ctx: Ctx):
   if (trade && s.phase !== 'auction') {
     const receive = gainValue(s, trade.give, pid);
     const give = lossValue(s, trade.get);
-    const ratio = level === 'medium' ? 1.2 : 1.0;
-    const danger = level === 'medium' && blocksMonopoly(s, pid, trade.from, trade.get.props);
+    const ratio = level !== 'easy' ? 1.2 : 1.0;
+    const danger = level !== 'easy' && blocksMonopoly(s, pid, trade.from, trade.get.props);
     const ok = receive >= give * ratio * (danger ? 1.6 : 1) && me.money - trade.get.money >= 0;
     return { type: ok ? 'acceptTrade' : 'rejectTrade', id: trade.id };
   }
@@ -65,8 +65,8 @@ export function boardBot(s: BoardState, pid: string, level: BotLevel, ctx: Ctx):
     if (a.bidder === pid) return null;
     const price = SQUARES[a.sq].price!;
     const gp = groupProgress(s, pid, a.sq);
-    let max = price * (level === 'medium' ? 1.0 : 0.75);
-    if (gp.completes) max = price * (level === 'medium' ? 1.6 : 1.1);
+    let max = price * (level !== 'easy' ? 1.0 : 0.75);
+    if (gp.completes) max = price * (level !== 'easy' ? 1.6 : 1.1);
     else if (gp.mine > 0 && gp.others === 0) max *= 1.15;
     max = Math.min(max, me.money - reserve(level) / 2);
     const step = a.bid < 100 ? 10 : 20;
@@ -106,7 +106,7 @@ export function boardBot(s: BoardState, pid: string, level: BotLevel, ctx: Ctx):
     const gp = groupProgress(s, pid, sq.i);
     let keep = reserve(level);
     if (gp.completes) keep = 0;
-    if (level === 'medium' && gp.others > 0 && sq.type === 'property') keep += 50;
+    if (level !== 'easy' && gp.others > 0 && sq.type === 'property') keep += 50;
     return me.money - sq.price! >= keep ? { type: 'buy' } : { type: 'decline' };
   }
 
@@ -114,14 +114,14 @@ export function boardBot(s: BoardState, pid: string, level: BotLevel, ctx: Ctx):
   if (s.phase === 'roll' && me.inJail) {
     if (me.jailCards.length) return { type: 'useJailCard' };
     const unowned = Object.values(s.own).filter((o) => !o.owner).length;
-    const wantOut = level === 'medium' ? unowned > 8 && me.money > 300 : rnd() < 0.3 && me.money > 200;
+    const wantOut = level !== 'easy' ? unowned > 8 && me.money > 300 : rnd() < 0.3 && me.money > 200;
     if (wantOut && me.money >= JAIL_FINE) return { type: 'payJail' };
     return { type: 'roll' };
   }
 
   // 6) İnşa / ipotek kaldırma (orta seviye daha akıllı)
   if (s.phase === 'roll' || s.phase === 'action') {
-    const buildKeep = level === 'medium' ? 200 : 300;
+    const buildKeep = level !== 'easy' ? 200 : 300;
     const cands: number[] = [];
     for (const [k, o] of Object.entries(s.own)) {
       const sq = SQUARES[+k];
@@ -133,12 +133,12 @@ export function boardBot(s: BoardState, pid: string, level: BotLevel, ctx: Ctx):
       if (me.money - sq.houseCost! < buildKeep) continue;
       cands.push(+k);
     }
-    if (cands.length && (level === 'medium' || rnd() < 0.5)) {
+    if (cands.length && (level !== 'easy' || rnd() < 0.5)) {
       // 3 eve kadar en verimli; pahalı gruplara öncelik
       cands.sort((a, b) => SQUARES[b].rents![s.own[b].houses + 1] / SQUARES[b].houseCost! - SQUARES[a].rents![s.own[a].houses + 1] / SQUARES[a].houseCost!);
       return { type: 'build', sq: cands[0] };
     }
-    if (level === 'medium') {
+    if (level !== 'easy') {
       const mort = Object.entries(s.own).find(
         ([k, o]) => o.owner === pid && o.mortgaged && me.money - Math.ceil((SQUARES[+k].price! / 2) * 1.1) > 500,
       );
@@ -147,7 +147,7 @@ export function boardBot(s: BoardState, pid: string, level: BotLevel, ctx: Ctx):
   }
 
   // 7) Orta bot: grubu tamamlamak için takas teklif et (birkaç turda bir)
-  if (level === 'medium' && (s.phase === 'roll' || s.phase === 'action')) {
+  if (level !== 'easy' && (s.phase === 'roll' || s.phase === 'action')) {
     const offer = proposeTrade(s, pid);
     if (offer) return offer;
   }

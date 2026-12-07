@@ -17,7 +17,9 @@ export function DealCardView({
   onClick,
   onPointerDown,
   style,
+  className,
 }: {
+  className?: string;
   card: DealCard;
   mini?: boolean;
   sel?: boolean;
@@ -26,7 +28,7 @@ export function DealCardView({
   onPointerDown?: (e: RPointerEvent) => void;
   style?: React.CSSProperties;
 }) {
-  const cls = ['dcard', card.kind, mini ? 'mini' : '', sel ? 'sel' : ''].join(' ');
+  const cls = ['dcard', card.kind, mini ? 'mini' : '', sel ? 'sel' : '', className ?? ''].join(' ');
   const val = card.value > 0 && <div className="val">{card.value}M</div>;
 
   if (card.kind === 'money')

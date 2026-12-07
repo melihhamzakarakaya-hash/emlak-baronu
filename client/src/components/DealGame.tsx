@@ -14,7 +14,8 @@ import {
 } from '../../../shared/src/index';
 import type { Conn } from '../net/conn';
 import { DealCardView, colorsBg } from './DealCard';
-import { Avatar, Modal, TopBar, TimerBar, WinnerOverlay, colorOf, toast } from './common';
+import { Avatar, Modal, TopBar, TimerBar, WinnerOverlay, colorOf, toast, useRemaining, REACT_PREFIX, REACTIONS, isReaction } from './common';
+import { recordCard } from '../stats';
 
 type VPlayer = DPlayer & { handCount: number; bankTotal: number; complete: Color[] };
 type Flow =
@@ -31,7 +32,150 @@ type Flow =
 
 const cname = (c: DealCard) => (c.kind === 'property' ? c.name : c.kind === 'action' ? ACTION_INFO[c.action!].name : c.name);
 
-function PropArea({ p, onWild }: { p: VPlayer; onWild?: (c: DealCard, from: Color) => void }) {
+/** Masaya yeni gelen kartlar (mülk, bina, banka) birkaç saniye parlasın */
+function useFresh(players: VPlayer[]) {
+  const prev = useRef<Map<string, Set<string>> | null>(null);
+  const [fresh, setFresh] = useState<Set<string>>(() => new Set());
+  useEffect(() => {
+    const cur = new Map<string, Set<string>>();
+    const added: string[] = [];
+    for (const p of players) {
+      const ids = new Set<string>();
+      for (const c of COLORS) {
+        const g = p.sets[c];
+        if (!g) continue;
+        for (const x of g.cards) ids.add(x.id);
+        if (g.house) ids.add(g.house.id);
+        if (g.hotel) ids.add(g.hotel.id);
+      }
+      for (const x of p.bank) ids.add(x.id);
+      cur.set(p.id, ids);
+      const old = prev.current?.get(p.id);
+      if (old) for (const id of ids) if (!old.has(id)) added.push(id);
+    }
+    prev.current = cur;
+    if (!added.length) return;
+    setFresh((f) => new Set([...f, ...added]));
+    setTimeout(
+      () =>
+        setFresh((f) => {
+          const n = new Set(f);
+          for (const id of added) n.delete(id);
+          return n;
+        }),
+      2800,
+    );
+  }, [players]);
+  return fresh;
+}
+
+type Pop = { id: number; text: string; kind: 'good' | 'bad' | 'info' };
+let popId = 0;
+
+/** Seni ilgilendiren olaylar (ödeme, çalınma, Hayır!) ekranda kısa bir yazı olarak çıksın */
+function useEventPops(events: { seq: number; type: string; [k: string]: any }[], me: string, nameOf: (pid: string) => string) {
+  const lastSeq = useRef<number | null>(null);
+  const [pops, setPops] = useState<Pop[]>([]);
+  useEffect(() => {
+    const maxSeq = events.reduce((a, e) => Math.max(a, e.seq), 0);
+    if (lastSeq.current === null) {
+      lastSeq.current = maxSeq;
+      return;
+    }
+    const fresh = events.filter((e) => e.seq > lastSeq.current!);
+    lastSeq.current = Math.max(lastSeq.current, maxSeq);
+    const add: Pop[] = [];
+    for (const e of fresh) {
+      if (e.type === 'pay' && e.from === me) add.push({ id: ++popId, text: `💸 ${nameOf(e.to)} oyuncusuna ${e.amount}M ödedin`, kind: 'bad' });
+      else if (e.type === 'pay' && e.to === me) add.push({ id: ++popId, text: `💰 ${nameOf(e.from)} sana ${e.amount}M ödedi`, kind: 'good' });
+      else if (e.type === 'steal' && e.from === me) add.push({ id: ++popId, text: `🦊 ${nameOf(e.to)} senden mülk aldı!`, kind: 'bad' });
+      else if (e.type === 'steal' && e.to === me) add.push({ id: ++popId, text: `🎉 ${nameOf(e.from)} oyuncusundan mülk aldın`, kind: 'good' });
+      else if (e.type === 'no' && e.pid !== me) add.push({ id: ++popId, text: `✋ ${nameOf(e.pid)}: "Hayır!"`, kind: 'info' });
+    }
+    if (!add.length) return;
+    setPops((p) => [...p, ...add].slice(-3));
+    const ids = new Set(add.map((a) => a.id));
+    setTimeout(() => setPops((p) => p.filter((x) => !ids.has(x.id))), 3000);
+  }, [events]);
+  return pops;
+}
+
+type Floating = { id: number; emoji: string; x: number; y: number };
+let floatId = 0;
+
+/** Sohbet kanalından gelen emoji tepkilerini gönderenin üstünde uçur */
+function useReactions(state: RoomState) {
+  const lastT = useRef<number | null>(null);
+  const [items, setItems] = useState<Floating[]>([]);
+  useEffect(() => {
+    const reacts = state.chat.filter((m) => isReaction(m.text));
+    const maxT = reacts.reduce((a, m) => Math.max(a, m.t), 0);
+    if (lastT.current === null) {
+      lastT.current = maxT;
+      return;
+    }
+    const fresh = reacts.filter((m) => m.t > lastT.current!);
+    lastT.current = Math.max(lastT.current, maxT);
+    const add: Floating[] = [];
+    for (const m of fresh.slice(-6)) {
+      const emoji = m.text.slice(REACT_PREFIX.length, REACT_PREFIX.length + 8);
+      const el = document.querySelector(m.from === state.me ? '.hand-wrap' : `[data-pid="${m.from}"]`);
+      const r = el?.getBoundingClientRect();
+      const x = r ? r.left + r.width / 2 + (Math.random() * 40 - 20) : window.innerWidth / 2;
+      const y = r ? r.top + Math.min(r.height / 2, 60) : window.innerHeight / 2;
+      add.push({ id: ++floatId, emoji, x, y });
+    }
+    if (!add.length) return;
+    setItems((it) => [...it, ...add]);
+    const ids = new Set(add.map((a) => a.id));
+    setTimeout(() => setItems((it) => it.filter((x) => !ids.has(x.id))), 2200);
+  }, [state.chat, state.me]);
+  return items;
+}
+
+const TUT_STEPS = [
+  { e: '🎯', t: 'Amaç', d: '3 farklı renkte TAM mülk seti toplayan kazanır. Setin üstündeki 2/3 gibi sayı kaç kart olduğunu gösterir.' },
+  { e: '🂠', t: 'Turun', d: 'Sıran gelince 2 kart çekersin ve en fazla 3 kart oynarsın. Kartına dokun ya da yukarı sürükleyip bir alana bırak.' },
+  { e: '🏦', t: 'Banka', d: 'Para ve aksiyon kartlarını bankaya koyabilirsin. Senden kira istenince bankadan ödersin; para yetmezse mülklerin gider!' },
+  { e: '⚡', t: 'Aksiyonlar', d: '🧾 Kira, 💼 Tahsildar, 🦊 Kapkaç, 💥 Set Kapan ile rakiplerinden para ve mülk al. ✋ Hayır! sana yapılan aksiyonu iptal eder; kimde olduğu belli olmaz.' },
+  { e: '👀', t: 'Masayı izle', d: 'Rakiplerin yere açtığı kartlar üstte görünür; yeni gelen kartlar parlar. Bitince "Turu Bitir"e bas, elinde en fazla 7 kart kalabilir.' },
+];
+
+function Tutorial({ onClose }: { onClose: () => void }) {
+  const [i, setI] = useState(0);
+  const st = TUT_STEPS[i];
+  const last = i === TUT_STEPS.length - 1;
+  return (
+    <Modal onClose={onClose}>
+      <div className="tut">
+        <div className="tut-emoji">{st.e}</div>
+        <h3>{st.t}</h3>
+        <p>{st.d}</p>
+        <div className="tut-dots">
+          {TUT_STEPS.map((_, j) => (
+            <span key={j} className={j === i ? 'on' : ''} />
+          ))}
+        </div>
+        <div className="row">
+          {i > 0 ? (
+            <button className="btn grow" onClick={() => setI(i - 1)}>
+              ← Geri
+            </button>
+          ) : (
+            <button className="btn grow" onClick={onClose}>
+              Atla
+            </button>
+          )}
+          <button className="btn primary grow" onClick={() => (last ? onClose() : setI(i + 1))}>
+            {last ? 'Hadi başlayalım! 🚀' : 'İleri →'}
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+function PropArea({ p, onWild, fresh }: { p: VPlayer; onWild?: (c: DealCard, from: Color) => void; fresh?: Set<string> }) {
   const colors = COLORS.filter((c) => p.sets[c]);
   if (!colors.length) return <div className="muted small" style={{ padding: 8 }}>Henüz mülk yok. Mülk kartlarını buraya oyna.</div>;
   return (
@@ -51,6 +195,7 @@ function PropArea({ p, onWild }: { p: VPlayer; onWild?: (c: DealCard, from: Colo
                   card={card}
                   mini
                   asColor={c}
+                  className={fresh?.has(card.id) ? 'fresh' : undefined}
                   onClick={card.kind === 'wild' && onWild ? () => onWild(card, c) : undefined}
                   style={card.kind === 'wild' && onWild ? { cursor: 'pointer', outline: '2px dashed #fbbf24' } : undefined}
                 />
@@ -80,7 +225,7 @@ function labelColor(hex: string) {
 }
 
 /** Rakibin yere açtığı kartlar: mülk setleri + banka, masada küçük kartlar olarak */
-function OppTable({ p }: { p: VPlayer }) {
+function OppTable({ p, fresh }: { p: VPlayer; fresh: Set<string> }) {
   const colors = COLORS.filter((c) => p.sets[c]?.cards.length);
   return (
     <>
@@ -96,7 +241,7 @@ function OppTable({ p }: { p: VPlayer }) {
                 </div>
                 <div className="stack">
                   {g.cards.map((card) => (
-                    <DealCardView key={card.id} card={card} mini asColor={c} />
+                    <DealCardView key={card.id} card={card} mini asColor={c} className={fresh.has(card.id) ? 'fresh' : undefined} />
                   ))}
                 </div>
                 {(g.house || g.hotel) && (
@@ -117,7 +262,7 @@ function OppTable({ p }: { p: VPlayer }) {
           {[...p.bank]
             .sort((a, b) => b.value - a.value)
             .map((c) => (
-              <span key={c.id} className={'money-chip ' + (c.kind !== 'money' ? 'act' : '')} title={c.name}>
+              <span key={c.id} className={'money-chip ' + (c.kind !== 'money' ? 'act ' : '') + (fresh.has(c.id) ? 'fresh' : '')} title={c.name}>
                 {c.value}M
               </span>
             ))}
@@ -127,14 +272,14 @@ function OppTable({ p }: { p: VPlayer }) {
   );
 }
 
-function BankRow({ p }: { p: VPlayer }) {
+function BankRow({ p, fresh }: { p: VPlayer; fresh?: Set<string> }) {
   return (
     <div className="bank-row">
       {p.bank.length === 0 && <span className="muted small">Boş</span>}
       {[...p.bank]
         .sort((a, b) => b.value - a.value)
         .map((c) => (
-          <span key={c.id} className={'money-chip ' + (c.kind !== 'money' ? 'act' : '')} title={c.name}>
+          <span key={c.id} className={'money-chip ' + (c.kind !== 'money' ? 'act ' : '') + (fresh?.has(c.id) ? 'fresh' : '')} title={c.name}>
             {c.value}M
           </span>
         ))}
@@ -152,6 +297,21 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
   const [flow, setFlow] = useState<Flow | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const hand: DealCard[] = me.hand ?? [];
+  const fresh = useFresh(players);
+  const floating = useReactions(state);
+  const [reactOpen, setReactOpen] = useState(false);
+  const lastReact = useRef(0);
+  const sendReact = (e: string) => {
+    setReactOpen(false);
+    if (Date.now() - lastReact.current < 1200) return;
+    lastReact.current = Date.now();
+    conn.chat(REACT_PREFIX + e);
+  };
+  const [tut, setTut] = useState(() => !localStorage.getItem('baron.tut.deal'));
+  const closeTut = () => {
+    localStorage.setItem('baron.tut.deal', '1');
+    setTut(false);
+  };
 
   // Sıra değişince seçimleri temizle
   useEffect(() => {
@@ -160,9 +320,12 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
   }, [v.turn, v.turnNo, !!v.pending, state.me]);
 
   const act = async (a: unknown) => {
+    const playedId = (a as { cardId?: string }).cardId;
+    const played = playedId ? hand.find((c) => c.id === playedId) : undefined;
     const err = await conn.act(a);
     if (err) toast(err);
     else {
+      if (played && (a as { type: string }).type !== 'moveWild') recordCard(cname(played));
       setFlow(null);
       setSel(null);
     }
@@ -254,6 +417,11 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
   const pd = v.pending;
   const tgt = pd ? pd.targets[pd.idx] : null;
   const nameOf = (pid: string) => players.find((p) => p.id === pid)?.name ?? '?';
+  const pops = useEventPops(v.events ?? [], me.id, nameOf);
+  const turnTotal = (state.settings.turnSeconds ?? 0) * 1000;
+  const turnRem = useRemaining(v.turnDeadline && !pd && !v.winner ? v.turnDeadline : null, state.serverNow);
+  const showClock = !!v.turnDeadline && !pd && !v.winner && turnTotal > 0;
+  const lastLog: { t: number; text: string } | undefined = v.log?.[v.log.length - 1];
   const pendingDesc = pd
     ? (() => {
         const actor = nameOf(pd.actorId);
@@ -276,6 +444,7 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
     : '';
   const iRespond = tgt && ((tgt.stage === 'respond' && tgt.pid === me.id) || (tgt.stage === 'counter' && pd.actorId === me.id));
   const iPay = tgt && tgt.stage === 'pay' && tgt.pid === me.id;
+  const myNoCount = hand.filter((c) => c.action === 'no').length;
 
   const status = v.winner
     ? 'Oyun bitti'
@@ -284,15 +453,16 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
         ? 'Fazla kartları at'
         : `Sıra sende · ${v.playsLeft} hak`
       : `Sıra: ${turnP.name}`;
+  const statusFull = showClock ? `${status} · ⏰ ${Math.ceil(turnRem / 1000)}` : status;
 
   return (
     <div className="game">
-      <TopBar state={state} conn={conn} title="🃏 Kart Baronu" status={status} isMine={v.turn === me.id} onLeave={onLeave} />
+      <TopBar state={state} conn={conn} title="🃏 Kart Baronu" status={statusFull} isMine={v.turn === me.id} onLeave={onLeave} />
       <div className="deal">
         {/* Rakipler */}
         <div className="opponents">
           {opps.map((p) => (
-            <button key={p.id} className={'opp ' + (v.turn === p.id ? 'turn' : '')} onClick={() => setFlow({ kind: 'opp', pid: p.id })}>
+            <button key={p.id} data-pid={p.id} className={'opp ' + (v.turn === p.id ? 'turn' : '')} onClick={() => setFlow({ kind: 'opp', pid: p.id })}>
               <div className="row" style={{ gap: 6 }}>
                 <Avatar name={p.name} color={colorOf(state, p.id)} size={22} />
                 <div className="name">{p.name}</div>
@@ -303,7 +473,7 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
                 <span>🏦 {p.bankTotal}M</span>
                 <span>⭐ {p.complete.length}/3</span>
               </div>
-              <OppTable p={p} />
+              <OppTable p={p} fresh={fresh} />
             </button>
           ))}
         </div>
@@ -325,12 +495,24 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
                 )}
               </div>
             ) : (
-              <div className="muted">
-                {v.turn === me.id ? (v.phase === 'discard' ? 'Elinde 7\'den fazla kart var.' : 'Kartına dokun ya da yukarı sürükle.') : `${turnP.name} oynuyor…`}
-              </div>
+              <>
+                <div className="muted">
+                  {v.turn === me.id ? (v.phase === 'discard' ? 'Elinde 7\'den fazla kart var.' : 'Kartına dokun ya da yukarı sürükle.') : `${turnP.name} oynuyor…`}
+                </div>
+                {lastLog && (
+                  <div className="feed-line" key={lastLog.t + lastLog.text}>
+                    {lastLog.text}
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
+        {showClock && (
+          <div className={'turn-timer ' + (turnRem < 10000 ? 'low' : '')}>
+            <div style={{ width: `${Math.min(100, (turnRem / turnTotal) * 100)}%` }} />
+          </div>
+        )}
 
         {/* Benim alanım */}
         <div className="my-area">
@@ -339,13 +521,13 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
               <span>🏘️ Mülklerim · ⭐ {me.complete.length}/3 set</span>
               {myTurn && COLORS.some((c) => me.sets[c]?.cards.some((x) => x.kind === 'wild')) && <span style={{ textTransform: 'none' }}>Jokere dokun: renk değiştir</span>}
             </div>
-            <PropArea p={me} onWild={v.turn === me.id && !v.pending && v.phase === 'play' ? (card, from) => setFlow({ kind: 'moveWild', card, from }) : undefined} />
+            <PropArea p={me} fresh={fresh} onWild={v.turn === me.id && !v.pending && v.phase === 'play' ? (card, from) => setFlow({ kind: 'moveWild', card, from }) : undefined} />
           </div>
           <div>
             <div className="zone-title">
               <span>🏦 Bankam · {me.bankTotal}M</span>
             </div>
-            <BankRow p={me} />
+            <BankRow p={me} fresh={fresh} />
           </div>
         </div>
 
@@ -355,6 +537,25 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
             <div className="zone-title grow" style={{ margin: 0 }}>
               <span>🂠 Elim ({hand.length})</span>
             </div>
+            <button className="btn small icon-sq" onClick={() => setTut(true)} aria-label="Nasıl oynanır">
+              ❔
+            </button>
+            {!state.local && (
+              <div className="react-wrap">
+                <button className="btn small icon-sq" onClick={() => setReactOpen((o) => !o)} aria-label="Emoji tepki">
+                  😀
+                </button>
+                {reactOpen && (
+                  <div className="react-pop">
+                    {REACTIONS.map((e) => (
+                      <button key={e} onClick={() => sendReact(e)}>
+                        {e}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
             {v.turn === me.id && v.phase === 'play' && !v.pending && (
               <button className="btn small primary" onClick={() => act({ type: 'endTurn' })}>
                 Turu Bitir ⏭
@@ -405,19 +606,21 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
       {/* Hayır! kararı */}
       {iRespond && (
         <Modal>
-          <h3>{tgt.stage === 'respond' ? '⚠️ Sana bir aksiyon yapıldı!' : '✋ Rakip "Hayır!" dedi'}</h3>
+          <h3>{tgt.stage === 'respond' ? (tgt.noCount ? '✋ Rakip "Hayır!"ına karşılık verdi' : '⚠️ Sana bir aksiyon yapıldı!') : '✋ Rakip "Hayır!" dedi'}</h3>
           <div className="pending-banner" style={{ marginBottom: 12 }}>
             <b>{pd.cardName}:</b> {pendingDesc}
             {(pd.kind === 'sly' || pd.kind === 'forced') && <ActionDetail pd={pd} players={players} />}
           </div>
           <TimerBar deadline={tgt.deadline} total={(state.settings.noSeconds ?? 15) * 1000} serverNow={state.serverNow} />
           <div className="muted small" style={{ margin: '8px 0 12px' }}>
-            {tgt.stage === 'respond'
-              ? 'Elinde "Hayır!" kartı var. Kullanırsan bu aksiyon iptal olur (rakip de Hayır! ile karşılık verebilir).'
-              : 'Kendi "Hayır!" kartınla karşılık verirsen aksiyonun geçerli olur.'}
+            {!myNoCount
+              ? 'Elinde "Hayır!" kartı yok. Bu soru herkese sorulur, böylece kimin elinde Hayır! olduğu belli olmaz. 🤫'
+              : tgt.stage === 'respond'
+                ? `Elinde ${myNoCount} "Hayır!" kartı var. Kullanırsan bu aksiyon iptal olur (rakip de Hayır! ile karşılık verebilir).`
+                : 'Kendi "Hayır!" kartınla karşılık verirsen aksiyonun geçerli olur.'}
           </div>
           <div className="row">
-            <button className="btn pink grow" onClick={() => act({ type: 'respond', useNo: true })}>
+            <button className="btn pink grow" disabled={!myNoCount} onClick={() => act({ type: 'respond', useNo: true })}>
               ✋ Hayır! oyna
             </button>
             <button className="btn grow" onClick={() => act({ type: 'respond', useNo: false })}>
@@ -432,6 +635,24 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
 
       {/* Kart atma */}
       {v.turn === me.id && v.phase === 'discard' && !v.winner && <DiscardModal hand={hand} act={act} />}
+
+      {/* Olay bildirimleri ve emoji tepkileri */}
+      {pops.length > 0 && !v.winner && (
+        <div className="event-pops">
+          {pops.map((p) => (
+            <div key={p.id} className={'event-pop ' + p.kind}>
+              {p.text}
+            </div>
+          ))}
+        </div>
+      )}
+      {floating.map((f) => (
+        <div key={f.id} className="float-emoji" style={{ left: f.x, top: f.y }}>
+          {f.emoji}
+        </div>
+      ))}
+
+      {tut && !v.winner && !iRespond && !iPay && <Tutorial onClose={closeTut} />}
 
       {v.winner && <WinnerOverlay state={state} conn={conn} winner={v.winner} onLeave={onLeave} />}
     </div>

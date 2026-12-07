@@ -76,9 +76,14 @@ describe('Kira hesabı', () => {
     expect(dealEngine.act(s, 'p0', { type: 'rent', cardId: r.id, color: 'brown', doubleIds: [d.id] }, ctx())).toBeNull();
     expect(s.playsLeft).toBe(1);
     expect(s.pending!.amount).toBe(4);
+    // Hayır! kartı olmasa da önce sorulur (blöf için)
+    expect(s.pending!.targets[0].stage).toBe('respond');
+    expect(dealEngine.act(s, 'p1', { type: 'respond', useNo: true }, ctx())).toMatch(/Hayır! kartı yok/);
+    expect(dealEngine.act(s, 'p1', { type: 'respond', useNo: false }, ctx())).toBeNull();
     // b öder: 5M (para üstü yok)
     expect(dealEngine.act(s, 'p1', { type: 'pay', cardIds: [b.bank[0].id] }, ctx())).toBeNull();
     // c'nin 4M'si var, 1M ile ödeyemez
+    expect(dealEngine.act(s, 'p2', { type: 'respond', useNo: false }, ctx())).toBeNull();
     expect(dealEngine.act(s, 'p2', { type: 'pay', cardIds: [c.bank[0].id] }, ctx())).toMatch(/En az/);
     expect(dealEngine.act(s, 'p2', { type: 'pay', cardIds: c.bank.map((x) => x.id) }, ctx())).toBeNull();
     expect(a.bank.reduce((x, y) => x + y.value, 0)).toBe(9);
@@ -93,6 +98,8 @@ describe('Kira hesabı', () => {
     b.bank = [money(1)];
     b.sets.red = { cards: [prop('red', 3)] };
     dealEngine.act(s, 'p0', { type: 'debt', cardId: dc.id, targetId: 'p1' }, ctx());
+    expect(s.pending!.targets[0].stage).toBe('respond');
+    dealEngine.act(s, 'p1', { type: 'respond', useNo: false }, ctx());
     expect(s.pending!.targets[0].stage).toBe('pay');
     expect(dealEngine.act(s, 'p1', { type: 'pay', cardIds: [b.bank[0].id, b.sets.red!.cards[0].id] }, ctx())).toBeNull();
     expect(a.sets.red!.cards.length).toBe(1);
@@ -118,7 +125,10 @@ describe('Hayır! zinciri', () => {
     expect(dealEngine.act(s, 'p0', { type: 'respond', useNo: true }, ctx())).toBeNull();
     expect(s.pending!.targets[0].stage).toBe('respond');
     expect(dealEngine.act(s, 'p1', { type: 'respond', useNo: true }, ctx())).toBeNull();
-    // p0'ın Hayır! kartı kalmadı → otomatik iptal
+    // p0'ın Hayır! kartı kalmadı ama yine de sorulur (belli olmasın)
+    expect(s.pending!.targets[0].stage).toBe('counter');
+    expect(dealEngine.act(s, 'p0', { type: 'respond', useNo: true }, ctx())).toMatch(/Hayır! kartı yok/);
+    expect(dealEngine.act(s, 'p0', { type: 'respond', useNo: false }, ctx())).toBeNull();
     expect(s.pending).toBeNull();
     expect(b.sets.orange!.cards[0].id).toBe(target.id);
     expect(a.hand.length).toBe(0);
@@ -136,6 +146,9 @@ describe('Hayır! zinciri', () => {
     dealEngine.act(s, 'p0', { type: 'sly', cardId: sly.id, targetId: 'p1', takeId: target.id }, ctx());
     dealEngine.act(s, 'p1', { type: 'respond', useNo: true }, ctx());
     dealEngine.act(s, 'p0', { type: 'respond', useNo: true }, ctx());
+    // p1'in Hayır! kartı bitti ama yine de sorulur
+    expect(s.pending!.targets[0].stage).toBe('respond');
+    dealEngine.act(s, 'p1', { type: 'respond', useNo: false }, ctx());
     expect(s.pending).toBeNull();
     expect(a.sets.orange!.cards[0].id).toBe(target.id);
   });
@@ -163,9 +176,13 @@ describe('Hayır! zinciri', () => {
     b.bank = [money(2)];
     c.bank = [money(2)];
     dealEngine.act(s, 'p0', { type: 'birthday', cardId: bd.id }, ctx());
-    dealEngine.act(s, 'p1', { type: 'respond', useNo: true }, ctx()); // a'nın Hayır'ı yok → iptal
+    dealEngine.act(s, 'p1', { type: 'respond', useNo: true }, ctx());
+    expect(s.pending!.targets[0].stage).toBe('counter'); // a'nın Hayır'ı yok ama yine sorulur
+    dealEngine.act(s, 'p0', { type: 'respond', useNo: false }, ctx()); // vazgeçti → iptal
     expect(s.pending!.idx).toBe(1);
-    expect(s.pending!.targets[1].stage).toBe('pay'); // c'nin Hayır'ı yok
+    expect(s.pending!.targets[1].stage).toBe('respond'); // c'ye de sorulur
+    dealEngine.act(s, 'p2', { type: 'respond', useNo: false }, ctx());
+    expect(s.pending!.targets[1].stage).toBe('pay');
     dealEngine.act(s, 'p2', { type: 'pay', cardIds: [c.bank[0].id] }, ctx());
     expect(a.bank.length).toBe(1);
     expect(b.bank.length).toBe(1);
@@ -209,6 +226,7 @@ describe('Kazanma kontrolü', () => {
     const db = action('dealbreaker', 5);
     a.hand = [db];
     dealEngine.act(s, 'p0', { type: 'dealbreaker', cardId: db.id, targetId: 'p1', color: 'green' }, ctx());
+    dealEngine.act(s, 'p1', { type: 'respond', useNo: false }, ctx());
     expect(a.sets.green!.house).toBeDefined();
     expect(b.sets.green).toBeUndefined();
     expect(s.winner).toBe('p0');
@@ -243,5 +261,40 @@ describe('Tur kuralları', () => {
     const v: any = dealEngine.view(s, 'p0', ctx());
     expect(v.players[1].hand).toBeNull();
     expect(v.players[1].handCount).toBe(1);
+  });
+});
+
+describe('Blöf ve tur süresi', () => {
+  it('Hayır! kartı olmayan hedefe de sorulur, süre dolunca kabul sayılır', () => {
+    const s = newGame(2);
+    const [a, b] = s.players;
+    const sly = action('sly');
+    a.hand = [sly];
+    const target = prop('orange', 2);
+    b.sets.orange = { cards: [target] };
+    dealEngine.act(s, 'p0', { type: 'sly', cardId: sly.id, targetId: 'p1', takeId: target.id }, ctx(1000));
+    expect(s.pending!.targets[0].stage).toBe('respond');
+    expect(dealEngine.tick(s, ctx(16001))).toBe(true);
+    expect(s.pending).toBeNull();
+    expect(a.sets.orange!.cards[0].id).toBe(target.id);
+  });
+
+  it('tur süresi dolunca tur otomatik biter, fazla kartlar atılır', () => {
+    const players = [{ id: 'p0', name: 'A' }, { id: 'p1', name: 'B' }];
+    const s = dealEngine.setup(players, { noSeconds: 15, turnSeconds: 60 }, ctx(1000));
+    const cur = s.players[s.turn];
+    expect(s.turnDeadline).toBe(61000);
+    cur.hand = Array.from({ length: 9 }, (_, i) => money(i + 1));
+    expect(dealEngine.tick(s, ctx(30000))).toBe(false);
+    expect(dealEngine.tick(s, ctx(61001))).toBe(true);
+    expect(s.players[s.turn].id).not.toBe(cur.id);
+    expect(cur.hand.length).toBe(7);
+    expect(cur.hand.some((c) => c.value === 1)).toBe(false);
+  });
+
+  it('süre kapalıysa tur bitmez', () => {
+    const s = newGame(2);
+    expect(s.turnDeadline).toBe(0);
+    expect(dealEngine.tick(s, ctx(1e9))).toBe(false);
   });
 });

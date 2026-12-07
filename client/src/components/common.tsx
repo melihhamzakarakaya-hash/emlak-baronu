@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { RoomState } from '../../../shared/src/index';
 import type { Conn } from '../net/conn';
+import { recordGame } from '../stats';
+
+/** Emoji tepkileri sohbet kanalından bu önekle gider (sohbet listesinde gösterilmez) */
+export const REACT_PREFIX = '\u2063R:';
+export const REACTIONS = ['👍', '😂', '😱', '🔥', '😡', '🥲', '👏', '🤫'];
+export const isReaction = (text: string) => text.startsWith(REACT_PREFIX);
 
 export const PLAYER_COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#f59e0b', '#a855f7', '#ec4899'];
 
@@ -11,7 +17,7 @@ export function colorOf(state: RoomState, pid: string) {
 
 /** Avatar/piyon harfi: "Oyuncu 2" → 2, "Bot 3 (Orta)" → 3, "Melih" → M */
 export function initialOf(name: string) {
-  const n = name.replace(/\s*\((Kolay|Orta)\)$/, '');
+  const n = name.replace(/\s*\((Kolay|Orta|Zor)\)$/, '');
   const num = n.match(/(\d+)$/);
   return num ? num[1] : n.replace(/^Bot\s*/, '').charAt(0).toLocaleUpperCase('tr');
 }
@@ -85,6 +91,7 @@ export function SideDrawer({ state, conn, onClose, initialTab }: { state: RoomSt
   const [text, setText] = useState('');
   const listRef = useRef<HTMLDivElement>(null);
   const log: { t: number; text: string }[] = state.view?.log ?? [];
+  const chat = state.chat.filter((m) => !isReaction(m.text));
   useEffect(() => {
     listRef.current?.scrollTo({ top: 1e9 });
   }, [tab, log.length, state.chat.length]);
@@ -115,13 +122,13 @@ export function SideDrawer({ state, conn, onClose, initialTab }: { state: RoomSt
                   {l.text}
                 </div>
               ))
-            : state.chat.map((m, i) => (
+            : chat.map((m, i) => (
                 <div className="log-item chat-item" key={i}>
                   <span className="time">{hhmm(m.t)}</span>
                   <b style={{ color: colorOf(state, m.from) }}>{m.name}:</b> {m.text}
                 </div>
               ))}
-          {tab === 'chat' && state.chat.length === 0 && <div className="muted center small">Henüz mesaj yok. Selam ver! 👋</div>}
+          {tab === 'chat' && chat.length === 0 && <div className="muted center small">Henüz mesaj yok. Selam ver! 👋</div>}
         </div>
         {tab === 'chat' && (
           <form
@@ -166,9 +173,10 @@ export function TopBar({
   onLeave: () => void;
 }) {
   const [drawer, setDrawer] = useState<null | 'log' | 'chat'>(null);
-  const seenChat = useRef(state.chat.length);
-  if (drawer === 'chat') seenChat.current = state.chat.length;
-  const unread = Math.max(0, state.chat.length - seenChat.current);
+  const chatCount = state.chat.filter((m) => !isReaction(m.text)).length;
+  const seenChat = useRef(chatCount);
+  if (drawer === 'chat') seenChat.current = chatCount;
+  const unread = Math.max(0, chatCount - seenChat.current);
   // Sıra bana geçince üstte "Sıra sende" bildirimi
   const [banner, setBanner] = useState(0);
   const lastTurnKey = useRef<string | null>(null);
@@ -229,6 +237,12 @@ export function TopBar({
 export function WinnerOverlay({ state, conn, winner, onLeave }: { state: RoomState; conn: Conn; winner: string; onLeave: () => void }) {
   const name = state.seats.find((s) => s.id === winner)?.name ?? '?';
   const isHost = state.local || state.hostId === state.me;
+  // İstatistik: bu cihazdaki oyuncu(lar) kazandı mı?
+  useEffect(() => {
+    const won = state.local ? state.localHumans.includes(winner) : winner === state.me;
+    const key = [state.game, state.code ?? 'yerel', winner, state.view?.log?.[0]?.t ?? ''].join('|');
+    recordGame(state.game, won, key);
+  }, []);
   const pieces = useRef(
     Array.from({ length: 50 }, (_, i) => ({
       left: Math.random() * 100,

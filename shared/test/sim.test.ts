@@ -6,8 +6,8 @@ import type { BotLevel, GameType } from '../src/types';
 
 function simulate(game: GameType, n: number, seed: number, maxTicks: number) {
   let now = 0;
-  const levels: BotLevel[] = ['easy', 'medium'];
-  const seats = Array.from({ length: n }, (_, i) => ({ id: 'b' + i, name: 'Bot' + i, bot: levels[i % 2], connected: true }));
+  const levels: BotLevel[] = ['easy', 'medium', 'hard'];
+  const seats = Array.from({ length: n }, (_, i) => ({ id: 'b' + i, name: 'Bot' + i, bot: levels[i % 3], connected: true }));
   const host = new GameHost(game, seats, game === 'board' ? { startMoney: 1500, parkingPot: seed % 2 === 0 } : { noSeconds: 15 }, {
     rng: seededRng(seed),
     botDelay: 10,

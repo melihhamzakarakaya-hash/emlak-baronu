@@ -27,7 +27,7 @@ if (existsSync(dist)) {
 }
 
 const GAMES: GameType[] = ['deal', 'board', 'ciz'];
-const LEVELS: BotLevel[] = ['easy', 'medium'];
+const LEVELS: BotLevel[] = ['easy', 'medium', 'hard'];
 
 type Ack = (res: any) => void;
 const safeAck = (ack: unknown): Ack => (typeof ack === 'function' ? (ack as Ack) : () => {});

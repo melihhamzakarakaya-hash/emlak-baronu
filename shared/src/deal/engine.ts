@@ -55,6 +55,8 @@ export interface DealState {
   events: GameEvent[];
   seq: number;
   settings: DealSettings;
+  /** Tur süresi bitişi (0 = süre sınırı yok) */
+  turnDeadline: number;
 }
 
 export type DealAction =
@@ -214,6 +216,7 @@ function startTurn(s: DealState, ctx: Ctx) {
   s.phase = 'play';
   const n = p.hand.length === 0 ? 5 : 2;
   draw(s, p, n, ctx);
+  s.turnDeadline = s.settings.turnSeconds ? ctx.now + s.settings.turnSeconds * 1000 : 0;
   pushLog(s, `— ${p.name} sırası: ${n} kart çekti.`, ctx.now);
   pushEvent(s, { type: 'turn', pid: p.id });
 }
@@ -228,20 +231,16 @@ const cname = (c: DealCard) =>
 
 // ---------- Bekleyen aksiyonlar ----------
 
-function hasNo(p: DPlayer) {
+export function hasNo(p: DPlayer) {
   return p.hand.some((c) => c.action === 'no');
 }
 
 function startTarget(s: DealState, ctx: Ctx) {
   const pd = s.pending!;
   const t = pd.targets[pd.idx];
-  const tp = getPlayer(s, t.pid)!;
-  if (hasNo(tp)) {
-    t.stage = 'respond';
-    t.deadline = ctx.now + s.settings.noSeconds * 1000;
-  } else {
-    acceptTarget(s, ctx);
-  }
+  // Kimin elinde Hayır! olduğu belli olmasın diye her hedefe her zaman sorulur.
+  t.stage = 'respond';
+  t.deadline = ctx.now + s.settings.noSeconds * 1000;
 }
 
 function acceptTarget(s: DealState, ctx: Ctx) {
@@ -311,6 +310,8 @@ function advanceTarget(s: DealState, ctx: Ctx) {
   pd.idx++;
   if (pd.idx >= pd.targets.length) {
     s.pending = null;
+    // Aksiyon sırasında geçen süre için tura biraz zaman ekle
+    if (s.turnDeadline) s.turnDeadline = Math.max(s.turnDeadline, ctx.now + 15000);
     return;
   }
   startTarget(s, ctx);
@@ -331,13 +332,9 @@ function respond(s: DealState, pid: string, useNo: boolean, ctx: Ctx): string | 
     t.noCount++;
     pushLog(s, `✋ ${tp.name}: "Hayır!"`, ctx.now);
     pushEvent(s, { type: 'no', pid });
-    const actor = getPlayer(s, pd.actorId)!;
-    if (hasNo(actor)) {
-      t.stage = 'counter';
-      t.deadline = ctx.now + s.settings.noSeconds * 1000;
-    } else {
-      cancelTarget(s, ctx);
-    }
+    // Aksiyonu yapana da her zaman sorulur (elinde Hayır! olsa da olmasa da)
+    t.stage = 'counter';
+    t.deadline = ctx.now + s.settings.noSeconds * 1000;
     return null;
   }
   if (t.stage === 'counter') {
@@ -351,13 +348,8 @@ function respond(s: DealState, pid: string, useNo: boolean, ctx: Ctx): string | 
     t.noCount++;
     pushLog(s, `✋ ${actor.name}: "Hayır'a hayır!"`, ctx.now);
     pushEvent(s, { type: 'no', pid });
-    const tp = getPlayer(s, t.pid)!;
-    if (hasNo(tp)) {
-      t.stage = 'respond';
-      t.deadline = ctx.now + s.settings.noSeconds * 1000;
-    } else {
-      acceptTarget(s, ctx);
-    }
+    t.stage = 'respond';
+    t.deadline = ctx.now + s.settings.noSeconds * 1000;
     return null;
   }
   return 'Şu an Hayır! kararı beklenmiyor.';
@@ -657,7 +649,11 @@ export const dealEngine: Engine<DealState, DealAction, DealSettings> = {
       log: [],
       events: [],
       seq: 0,
-      settings: { noSeconds: Math.max(5, Math.min(60, settings?.noSeconds ?? 15)) },
+      settings: {
+        noSeconds: Math.max(5, Math.min(60, settings?.noSeconds ?? 15)),
+        turnSeconds: settings?.turnSeconds ? Math.max(20, Math.min(600, settings.turnSeconds)) : 0,
+      },
+      turnDeadline: 0,
     };
     for (const p of s.players) draw(s, p, 5, ctx);
     pushLog(s, 'Kartlar dağıtıldı. Bol şans!', ctx.now);
@@ -669,7 +665,21 @@ export const dealEngine: Engine<DealState, DealAction, DealSettings> = {
 
   tick(s, ctx) {
     const pd = s.pending;
-    if (!pd || s.phase === 'over') return false;
+    if (s.phase === 'over') return false;
+    if (!pd) {
+      if (!s.turnDeadline || ctx.now < s.turnDeadline) return false;
+      // Tur süresi doldu: turu otomatik bitir, fazla kartları (en az değerli) at
+      const p = current(s);
+      pushLog(s, `⏱️ ${p.name} için süre doldu, tur otomatik bitti.`, ctx.now);
+      const need = p.hand.length - HAND_LIMIT;
+      if (need > 0) {
+        const sorted = [...p.hand].sort((a, b) => a.value - b.value);
+        for (const c of sorted.slice(0, need)) s.discard.push(takeFromHand(p, c.id)!);
+        pushLog(s, `${p.name} ${need} kart attı.`, ctx.now);
+      }
+      nextTurn(s, ctx);
+      return true;
+    }
     const t = pd.targets[pd.idx];
     if (!t || t.stage === 'done' || ctx.now < t.deadline) return false;
     if (t.stage === 'respond' || t.stage === 'counter') {
@@ -712,6 +722,7 @@ export const dealEngine: Engine<DealState, DealAction, DealSettings> = {
       discardTop: s.discard[s.discard.length - 1] ?? null,
       turn: s.players[s.turn].id,
       turnNo: s.turnNo,
+      turnDeadline: s.turnDeadline,
       playsLeft: s.playsLeft,
       phase: s.phase,
       pending: s.pending,

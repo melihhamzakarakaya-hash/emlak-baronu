@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { PLAYER_LIMITS, type GameType } from '../../../shared/src/index';
 import { savedSession } from '../net/online';
+import { loadStats, resetStats } from '../stats';
 
 export const GAME_META: Record<GameType, { title: string; art: string; desc: string; chips: string[] }> = {
   ciz: {
@@ -58,15 +59,67 @@ export function Home({ onPick, onResume }: { onPick: (g: GameType) => void; onRe
           </button>
         ))}
       </div>
+      <StatsPanel />
       <div className="panel" style={{ marginTop: 22 }}>
         <b>Nasıl oynanır?</b>
         <ol className="muted" style={{ margin: '8px 0 0', paddingLeft: 20, lineHeight: 1.7 }}>
           <li>Bir oyun seç, oda oluştur ve 6 haneli kodu arkadaşlarınla paylaş.</li>
-          <li>Eksik oyuncu yerine bot ekleyebilirsin (Kolay / Orta).</li>
+          <li>Eksik oyuncu yerine bot ekleyebilirsin (Kolay / Orta / Zor).</li>
           <li>Tek telefonda mı? "Aynı Cihazda Oyna" ile sırayla oynayın.</li>
           <li>Bağlantın koparsa aynı takma adla aynı odaya dön, kaldığın yerden devam et.</li>
         </ol>
       </div>
+    </div>
+  );
+}
+
+function StatsPanel() {
+  const [stats, setStats] = useState(loadStats);
+  const games = (['deal', 'board', 'ciz'] as GameType[]).filter((g) => stats.games[g]?.played);
+  if (!games.length) return null;
+  const topCards = Object.entries(stats.cards)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3);
+  return (
+    <div className="panel" style={{ marginTop: 22 }}>
+      <div className="row">
+        <b className="grow">📊 İstatistiklerim</b>
+        <button
+          className="btn small"
+          onClick={() => {
+            if (confirm('İstatistikler sıfırlansın mı?')) {
+              resetStats();
+              setStats(loadStats());
+            }
+          }}
+        >
+          Sıfırla
+        </button>
+      </div>
+      <div className="stats-grid">
+        {games.map((g) => {
+          const st = stats.games[g]!;
+          return (
+            <div key={g} className="stat-card">
+              <div className="stat-title">
+                {GAME_META[g].art} {GAME_META[g].title}
+              </div>
+              <div className="stat-big">
+                {st.won}/{st.played}
+              </div>
+              <div className="muted small">
+                kazandın · %{Math.round((st.won / st.played) * 100)}
+              </div>
+              <div className="muted small">🔥 En uzun seri: {st.bestStreak}</div>
+            </div>
+          );
+        })}
+      </div>
+      {topCards.length > 0 && (
+        <div className="muted small" style={{ marginTop: 10 }}>
+          🃏 En çok oynadığın kartlar: {topCards.map(([n, c]) => `${n} (${c})`).join(' · ')}
+        </div>
+      )}
     </div>
   );
 }

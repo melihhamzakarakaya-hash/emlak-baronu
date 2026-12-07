@@ -1,9 +1,10 @@
-// Kart Baronu botları: Kolay ve Orta
+// Kart Baronu botları: Kolay, Orta ve Zor
 import type { BotLevel, Ctx } from '../types';
 import { COLORS, COLOR_INFO, cardFitsColor, type Color, type DealCard } from './cards';
 import {
   completeColors,
   getPlayer,
+  hasNo,
   isComplete,
   payableItems,
   rentFor,
@@ -11,6 +12,7 @@ import {
   type DealState,
   type DPlayer,
 } from './engine';
+import { hardPlay } from './hard';
 
 function need(p: DPlayer, c: Color) {
   return COLOR_INFO[c].setSize - (p.sets[c]?.cards.length ?? 0);
@@ -101,17 +103,23 @@ export function dealBot(s: DealState, pid: string, level: BotLevel, ctx: Ctx): D
     const t = pd.targets[pd.idx];
     if (t.stage === 'pay' && t.pid === pid) return { type: 'pay', cardIds: chooseDealPayment(s, me, pd.amount) };
     if (t.stage === 'respond' && t.pid === pid) {
+      if (!hasNo(me)) return { type: 'respond', useNo: false };
+      const smart = level !== 'easy';
+      const myTotal = totalOf(me);
       const important =
         pd.kind === 'dealbreaker' ||
-        (pd.kind === 'sly' && level === 'medium' && stealHurts(me, pd.takeId!)) ||
-        (pd.kind === 'forced' && level === 'medium' && stealHurts(me, pd.takeId!)) ||
-        pd.amount >= (level === 'medium' ? 4 : 6);
+        (pd.kind === 'sly' && smart && stealHurts(me, pd.takeId!)) ||
+        (pd.kind === 'forced' && smart && stealHurts(me, pd.takeId!)) ||
+        // Zor bot: ödemek zorunda kalırsa mülk kaybedecekse de Hayır! der
+        (level === 'hard' && pd.amount > 0 && pd.amount > me.bank.reduce((a, c) => a + c.value, 0) && myTotal > 0) ||
+        pd.amount >= (level === 'hard' ? 5 : smart ? 4 : 6);
       const useNo = level === 'easy' ? important && rnd() < 0.6 : important;
       return { type: 'respond', useNo };
     }
     if (t.stage === 'counter' && pd.actorId === pid) {
-      const worth = pd.kind === 'dealbreaker' || pd.amount >= 5;
-      return { type: 'respond', useNo: level === 'medium' ? worth : worth && rnd() < 0.5 };
+      if (!hasNo(me)) return { type: 'respond', useNo: false };
+      const worth = pd.kind === 'dealbreaker' || pd.amount >= (level === 'hard' ? 4 : 5) || (level === 'hard' && pd.kind !== 'birthday' && completeColors(me).length >= 2);
+      return { type: 'respond', useNo: level === 'easy' ? worth && rnd() < 0.5 : worth };
     }
     return null;
   }
@@ -124,6 +132,9 @@ export function dealBot(s: DealState, pid: string, level: BotLevel, ctx: Ctx): D
     const ranked = [...me.hand].sort((a, b) => keepScore(me, a) - keepScore(me, b));
     return { type: 'discard', cardIds: ranked.slice(0, excess).map((c) => c.id) };
   }
+
+  // --- Zor bot: hamleleri deneyip puanlar ---
+  if (level === 'hard') return hardPlay(s, pid, ctx);
 
   // --- Joker düzenleme (orta) ---
   if (level === 'medium') {
