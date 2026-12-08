@@ -1174,16 +1174,21 @@ function DiscardModal({ hand, act }: { hand: DealCard[]; act: (a: unknown) => Pr
     <Modal>
       <h3>🗑️ {need} kart at</h3>
       <div className="muted small" style={{ marginBottom: 10 }}>
-        Tur sonunda elinde en fazla 7 kart kalabilir.
+        Tur sonunda elinde en fazla 7 kart kalabilir. Atmak istemiyorsan vazgeçip kart oynamaya devam edebilirsin.
       </div>
       <div className="pick-grid">
         {hand.map((c) => (
           <DealCardView key={c.id} card={c} mini sel={picked.has(c.id)} onClick={() => toggle(c.id)} />
         ))}
       </div>
-      <button className="btn primary block" style={{ marginTop: 12 }} disabled={picked.size !== need} onClick={() => act({ type: 'discard', cardIds: [...picked] })}>
-        At ({picked.size}/{need})
-      </button>
+      <div className="row" style={{ marginTop: 12 }}>
+        <button className="btn grow" onClick={() => act({ type: 'cancelDiscard' })}>
+          ← Vazgeç, oynamaya devam
+        </button>
+        <button className="btn primary grow" disabled={picked.size !== need} onClick={() => act({ type: 'discard', cardIds: [...picked] })}>
+          At ({picked.size}/{need})
+        </button>
+      </div>
     </Modal>
   );
 }

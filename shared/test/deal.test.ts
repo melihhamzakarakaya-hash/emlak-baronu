@@ -248,6 +248,21 @@ describe('Tur kuralları', () => {
     expect(s.players[s.turn].id).toBe('p1');
   });
 
+  it('kart atmadan vazgeçip oynamaya devam edilebilir', () => {
+    const s = newGame(2);
+    const a = s.players[0];
+    a.hand = Array.from({ length: 9 }, () => money(1));
+    expect(dealEngine.act(s, 'p0', { type: 'endTurn' }, ctx())).toBeNull();
+    expect(s.phase).toBe('discard');
+    expect(dealEngine.act(s, 'p1', { type: 'cancelDiscard' }, ctx())).toMatch(/Sıra/);
+    expect(dealEngine.act(s, 'p0', { type: 'cancelDiscard' }, ctx())).toBeNull();
+    expect(s.phase).toBe('play');
+    expect(s.playsLeft).toBe(3);
+    expect(dealEngine.act(s, 'p0', { type: 'bank', cardId: a.hand[0].id }, ctx())).toBeNull();
+    expect(dealEngine.act(s, 'p0', { type: 'cancelDiscard' }, ctx())).toMatch(/atma aşamasında/);
+    expect(s.players[s.turn].id).toBe('p0');
+  });
+
   it('eli boş oyuncu 5 kart çeker', () => {
     const s = newGame(2);
     s.players[1].hand = [];

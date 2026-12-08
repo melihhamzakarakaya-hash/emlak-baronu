@@ -5,7 +5,7 @@ import { OnlineConn, savedSession, serverConfigured } from './net/online';
 import { PeerHostConn, PeerGuestConn } from './net/p2p';
 import { Home, GameMenu } from './components/Home';
 import { Lobby } from './components/Lobby';
-import { ToastHost, toast } from './components/common';
+import { ToastHost, Modal, toast } from './components/common';
 import { DealGame } from './components/DealGame';
 import { BoardGame } from './components/BoardGame';
 import { CizGame } from './components/CizGame';
@@ -36,8 +36,38 @@ export default function App() {
     setConn(null);
     setState(null);
     setScreen({ s: 'home' });
+    setAskLeave(false);
     history.replaceState(null, '', location.pathname);
   };
+
+  // Telefonun geri tuşu: sayfadan çıkmasın. Ana sayfa dışındaki her ekranda
+  // geçmişe bir "kalkan" kaydı koyarız; geri basılınca onu yakalarız.
+  const [askLeave, setAskLeave] = useState(false);
+  const inRoom = screen.s === 'room';
+  useEffect(() => {
+    if (screen.s === 'home') return;
+    if (!history.state?.baronGuard) history.pushState({ baronGuard: true }, '', location.href);
+  }, [screen.s, conn]);
+  useEffect(() => {
+    const onPop = () => {
+      if (inRoom) {
+        // Oyundayken: önce açık pencere/çekmece varsa kapat, yoksa çıkmayı sor
+        history.pushState({ baronGuard: true }, '', location.href);
+        const closer = document.querySelector<HTMLElement>('.drawer-bg, .modal-bg');
+        if (closer && !askLeave) {
+          closer.click();
+          // Zorunlu pencereler (ödeme, kart atma…) kapanmaz: o zaman çıkmayı sor
+          setTimeout(() => closer.isConnected && setAskLeave(true), 60);
+          return;
+        }
+        setAskLeave((a) => !a);
+      } else if (screen.s === 'menu') {
+        setScreen({ s: 'home' });
+      }
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [inRoom, screen.s, askLeave]);
 
   const withOnline = async (fn: (c: OnlineConn) => Promise<string | null>) => {
     setBusy(true);
@@ -133,6 +163,25 @@ export default function App() {
     <>
       {body}
       {conn?.kind === 'online' && !online && <div className="toast">Bağlantı koptu, yeniden bağlanılıyor…</div>}
+      {askLeave && inRoom && (
+        <Modal onClose={() => setAskLeave(false)}>
+          <div className="center">
+            <div style={{ fontSize: 44 }}>🚪</div>
+            <h3>Oyundan çıkılsın mı?</h3>
+            <p className="muted small">
+              {state?.status === 'lobby' ? 'Odadan ayrılacaksın.' : 'Çıkarsan bu oyundan ayrılırsın ve geri dönemezsin.'}
+            </p>
+            <div className="row">
+              <button className="btn primary grow" onClick={() => setAskLeave(false)}>
+                Oyunda kal
+              </button>
+              <button className="btn grow" onClick={leave}>
+                Çık
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
       <ToastHost />
     </>
   );

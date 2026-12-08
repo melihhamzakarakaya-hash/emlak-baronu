@@ -74,7 +74,8 @@ export type DealAction =
   | { type: 'respond'; useNo: boolean }
   | { type: 'pay'; cardIds: string[] }
   | { type: 'endTurn' }
-  | { type: 'discard'; cardIds: string[] };
+  | { type: 'discard'; cardIds: string[] }
+  | { type: 'cancelDiscard' };
 
 const PAY_SECONDS = 60;
 const HAND_LIMIT = 7;
@@ -426,6 +427,12 @@ function act(s: DealState, pid: string, a: DealAction, ctx: Ctx): string | null 
     for (const id of ids) s.discard.push(takeFromHand(p, id)!);
     pushLog(s, `${p.name} ${need} kart attı.`, ctx.now);
     nextTurn(s, ctx);
+    return null;
+  }
+  if (a.type === 'cancelDiscard') {
+    if (s.phase !== 'discard') return 'Şu an kart atma aşamasında değilsin.';
+    // Turu bitirmekten vazgeç: oynamaya devam (kalan haklar aynen durur)
+    s.phase = 'play';
     return null;
   }
   if (s.phase !== 'play') return 'Önce fazla kartlarını atmalısın.';
