@@ -6,9 +6,20 @@ const RAINBOW = 'conic-gradient(#ef4444, #f97316, #eab308, #22c55e, #38bdf8, #63
 export function colorsBg(colors: Color[] | undefined, any?: boolean) {
   if (any || !colors?.length) return RAINBOW;
   if (colors.length === 1) return COLOR_INFO[colors[0]].hex;
-  return `linear-gradient(135deg, ${COLOR_INFO[colors[0]].hex} 50%, ${COLOR_INFO[colors[1]].hex} 50%)`;
+  return `linear-gradient(135deg, ${COLOR_INFO[colors[0]].hex} 0 50%, ${COLOR_INFO[colors[1]].hex} 50% 100%)`;
 }
 
+/** Kira çarkı: renkleri dilimlere bölen conic-gradient */
+function wheelBg(colors: Color[] | undefined, any?: boolean) {
+  if (any || !colors?.length) return RAINBOW;
+  const step = 100 / colors.length;
+  return `conic-gradient(${colors.map((c, i) => `${COLOR_INFO[c].hex} ${i * step}% ${(i + 1) * step}%`).join(', ')})`;
+}
+
+/**
+ * Kart Baronu kartı (128×180 tasarım). Küçük boylar `zoom` ile ölçeklenir:
+ * mini → masadaki / pencerelerdeki küçük kartlar.
+ */
 export function DealCardView({
   card,
   mini,
@@ -28,75 +39,92 @@ export function DealCardView({
   onPointerDown?: (e: RPointerEvent) => void;
   style?: React.CSSProperties;
 }) {
-  const cls = ['dcard', card.kind, mini ? 'mini' : '', sel ? 'sel' : '', className ?? ''].join(' ');
-  const val = card.value > 0 && <div className="val">{card.value}M</div>;
+  const cls = ['kc', 'k-' + card.kind, mini ? 'mini' : '', sel ? 'sel' : '', className ?? ''].join(' ');
+  const badge = card.value > 0 && <div className="kc-val">{card.value}</div>;
+  const wrap = (body: React.ReactNode) => (
+    <div className={cls} onClick={onClick} onPointerDown={onPointerDown} style={style}>
+      {body}
+      {badge}
+    </div>
+  );
 
   if (card.kind === 'money')
-    return (
-      <div className={cls} onClick={onClick} onPointerDown={onPointerDown} style={style}>
-        <div className="body">
-          <div className="big">{card.value}M</div>
-          {!mini && <div className="desc">PARA</div>}
+    return wrap(
+      <div className="kc-money">
+        <div className="kc-coin">
+          <div className="kc-coin-v">{card.value}</div>
+          <div className="kc-coin-l">PARA</div>
         </div>
-      </div>
+      </div>,
     );
 
-  if (card.kind === 'property' || card.kind === 'wild') {
-    const color = card.kind === 'property' ? card.color! : asColor;
-    const bg = card.kind === 'property' ? COLOR_INFO[card.color!].hex : colorsBg(card.colors, card.any);
-    const info = color ? COLOR_INFO[color] : null;
-    return (
-      <div className={cls} onClick={onClick} onPointerDown={onPointerDown} style={style}>
-        {val}
-        <div className="band" style={{ background: bg }}>
-          {card.kind === 'property' ? card.name : card.any ? 'Gökkuşağı' : 'Joker'}
+  if (card.kind === 'property') {
+    const info = COLOR_INFO[card.color!];
+    return wrap(
+      <div className="kc-prop">
+        <div className="kc-band" style={{ background: info.hex }}>
+          <div className="kc-title">{card.name}</div>
         </div>
-        <div className="body">
-          {info && !mini && (
-            <div className="rents">
-              {info.rents.map((r, i) => (
-                <span key={i}>
-                  <span>{'▮'.repeat(i + 1)}</span>
-                  <b>{r}M</b>
-                </span>
-              ))}
+        <div className="kc-rents">
+          <div className="kc-cap">KİRA</div>
+          {info.rents.map((r, i) => (
+            <div key={i} className="kc-rent">
+              <div className="kc-pips">
+                {Array.from({ length: i + 1 }, (_, j) => (
+                  <span key={j} style={{ background: info.hex }} />
+                ))}
+              </div>
+              <b>{r}M</b>
             </div>
-          )}
-          {!info && !mini && (
-            <div className="desc">{card.any ? 'Her renge uyar (değeri yok)' : card.colors!.map((c) => COLOR_INFO[c].name).join(' / ')}</div>
-          )}
-          {mini && info && <div className="desc">{info.name}</div>}
+          ))}
+          <div className="kc-foot">Tam set: {info.setSize} kart</div>
         </div>
-        {card.kind === 'wild' && <div className="wild-tag">🔁</div>}
-      </div>
+      </div>,
+    );
+  }
+
+  if (card.kind === 'wild') {
+    const colors = card.any ? [] : card.colors!;
+    return wrap(
+      <div className="kc-prop">
+        <div className="kc-band" style={{ background: colorsBg(card.colors, card.any) }}>
+          <div className="kc-title">{card.any ? 'Gökkuşağı' : 'Joker'}</div>
+        </div>
+        <div className="kc-wild">
+          {card.any ? (
+            <div className="kc-chip" style={{ background: RAINBOW }}>
+              Her renk
+            </div>
+          ) : (
+            colors.map((c) => (
+              <div key={c} className={'kc-chip ' + (asColor === c ? 'on' : '')} style={{ background: COLOR_INFO[c].hex }}>
+                {COLOR_INFO[c].name}
+              </div>
+            ))
+          )}
+          <div className="kc-foot center">{asColor ? `Şu an: ${COLOR_INFO[asColor].name}` : '🔁 Çevirerek kullan'}</div>
+        </div>
+      </div>,
     );
   }
 
   if (card.kind === 'rent')
-    return (
-      <div className={cls} onClick={onClick} onPointerDown={onPointerDown} style={style}>
-        {val}
-        <div className="body">
-          <div className="rent-wheel" style={{ background: colorsBg(card.colors, card.any) }}>
-            KİRA
-          </div>
-          {!mini && <div className="aname" style={{ color: '#4c1d95', fontWeight: 800 }}>{card.any ? 'Joker Kira' : 'Kira'}</div>}
-          {!mini && (
-            <div className="desc">{card.any ? 'Tek rakipten, istediğin renk' : card.colors!.map((c) => COLOR_INFO[c].name).join(' / ') + ' – herkesten'}</div>
-          )}
+    return wrap(
+      <div className="kc-rentcard">
+        <div className="kc-wheel" style={{ background: wheelBg(card.colors, card.any) }}>
+          <span>KİRA</span>
         </div>
-      </div>
+        <div className="kc-name">{card.any ? 'Joker Kira' : 'Kira'}</div>
+        <div className="kc-desc">{card.any ? 'Tek rakipten, istediğin renk' : card.colors!.map((c) => COLOR_INFO[c].name).join(' / ') + ' · herkesten'}</div>
+      </div>,
     );
 
   const info = ACTION_INFO[card.action!];
-  return (
-    <div className={cls} onClick={onClick} onPointerDown={onPointerDown} style={style}>
-      {val}
-      <div className="body">
-        <div className="emoji">{info.emoji}</div>
-        <div className="aname">{info.name}</div>
-        {!mini && <div className="desc">{info.desc}</div>}
-      </div>
-    </div>
+  return wrap(
+    <div className="kc-action">
+      <div className="kc-emoji">{info.emoji}</div>
+      <div className="kc-name">{info.name}</div>
+      <div className="kc-desc">{info.desc}</div>
+    </div>,
   );
 }

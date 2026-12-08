@@ -175,41 +175,37 @@ function Tutorial({ onClose }: { onClose: () => void }) {
   );
 }
 
-function PropArea({ p, onWild, fresh }: { p: VPlayer; onWild?: (c: DealCard, from: Color) => void; fresh?: Set<string> }) {
-  const colors = COLORS.filter((c) => p.sets[c]);
-  if (!colors.length) return <div className="muted small" style={{ padding: 8 }}>Henüz mülk yok. Mülk kartlarını buraya oyna.</div>;
+/** Bir oyuncunun mülk setleri: her renk kendi destesinde, kartlar üst üste */
+function PropArea({ p, onWild, fresh, empty }: { p: VPlayer; onWild?: (c: DealCard, from: Color) => void; fresh?: Set<string>; empty?: React.ReactNode }) {
+  const colors = COLORS.filter((c) => p.sets[c]?.cards.length);
+  if (!colors.length) return <>{empty ?? <div className="kb-empty">Henüz mülk yok.</div>}</>;
   return (
-    <div className="props-row">
+    <div className="kb-sets">
       {colors.map((c) => {
         const g = p.sets[c]!;
         const full = isComplete(g, c);
         return (
-          <div key={c} className={'prop-group ' + (full ? 'full' : '')}>
-            <div className="glabel" style={{ color: COLOR_INFO[c].hex === '#1e3a8a' ? '#93c5fd' : COLOR_INFO[c].hex }}>
-              {COLOR_INFO[c].name} {g.cards.length}/{COLOR_INFO[c].setSize} {full && '✓'}
+          <div key={c} className={'kb-set ' + (full ? 'full' : '')} title={`${COLOR_INFO[c].name} · kira ${rentFor(p, c)}M`}>
+            <div className="kb-set-label">
+              <span className="kb-dotc" style={{ background: COLOR_INFO[c].hex }} />
+              {g.cards.length}/{COLOR_INFO[c].setSize}
+              {full && ' ✓'}
+              {g.house && ' 🏠'}
+              {g.hotel && ' 🏨'}
             </div>
-            <div className="stack">
+            <div className="kb-stack">
               {g.cards.map((card) => (
                 <DealCardView
                   key={card.id}
                   card={card}
                   mini
                   asColor={c}
-                  className={fresh?.has(card.id) ? 'fresh' : undefined}
+                  className={(fresh?.has(card.id) ? 'fresh ' : '') + (card.kind === 'wild' && onWild ? 'movable' : '')}
                   onClick={card.kind === 'wild' && onWild ? () => onWild(card, c) : undefined}
-                  style={card.kind === 'wild' && onWild ? { cursor: 'pointer', outline: '2px dashed #fbbf24' } : undefined}
                 />
               ))}
             </div>
-            {(g.house || g.hotel) && (
-              <div className="bldg">
-                {g.house && '🏠'}
-                {g.hotel && '🏨'}
-              </div>
-            )}
-            <div className="small center muted" style={{ fontSize: 10 }}>
-              Kira {rentFor(p, c)}M
-            </div>
+            <div className="kb-set-rent">Kira {rentFor(p, c)}M</div>
           </div>
         );
       })}
@@ -217,73 +213,85 @@ function PropArea({ p, onWild, fresh }: { p: VPlayer; onWild?: (c: DealCard, fro
   );
 }
 
-/** Koyu set renklerini koyu zeminde okunur yap */
-function labelColor(hex: string) {
-  const n = parseInt(hex.slice(1), 16);
-  const lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
-  return lum < 0.35 ? '#cbd5e1' : hex;
-}
-
-/** Rakibin yere açtığı kartlar: mülk setleri + banka, masada küçük kartlar olarak */
+/** Rakibin yere açtığı kartlar: mülk setleri + banka */
 function OppTable({ p, fresh }: { p: VPlayer; fresh: Set<string> }) {
-  const colors = COLORS.filter((c) => p.sets[c]?.cards.length);
   return (
-    <>
-      {colors.length ? (
-        <div className="opp-table">
-          {colors.map((c) => {
-            const g = p.sets[c]!;
-            const full = isComplete(g, c);
-            return (
-              <div key={c} className={'prop-group ' + (full ? 'full' : '')} title={`${COLOR_INFO[c].name} · kira ${rentFor(p, c)}M`}>
-                <div className="glabel" style={{ color: labelColor(COLOR_INFO[c].hex) }}>
-                  {g.cards.length}/{COLOR_INFO[c].setSize} {full && '✓'}
-                </div>
-                <div className="stack">
-                  {g.cards.map((card) => (
-                    <DealCardView key={card.id} card={card} mini asColor={c} className={fresh.has(card.id) ? 'fresh' : undefined} />
-                  ))}
-                </div>
-                {(g.house || g.hotel) && (
-                  <div className="bldg">
-                    {g.house && '🏠'}
-                    {g.hotel && '🏨'}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="empty-table">Masada mülk yok</div>
-      )}
-      {p.bank.length > 0 && (
-        <div className="opp-bank">
-          {[...p.bank]
-            .sort((a, b) => b.value - a.value)
-            .map((c) => (
-              <span key={c.id} className={'money-chip ' + (c.kind !== 'money' ? 'act ' : '') + (fresh.has(c.id) ? 'fresh' : '')} title={c.name}>
-                {c.value}M
-              </span>
-            ))}
-        </div>
-      )}
-    </>
+    <div className="kb-opp-table">
+      <PropArea p={p} fresh={fresh} empty={<div className="kb-empty">Masada mülk yok</div>} />
+      {p.bank.length > 0 && <BankRow p={p} fresh={fresh} />}
+    </div>
   );
 }
 
 function BankRow({ p, fresh }: { p: VPlayer; fresh?: Set<string> }) {
   return (
-    <div className="bank-row">
+    <div className="kb-chips">
       {p.bank.length === 0 && <span className="muted small">Boş</span>}
       {[...p.bank]
         .sort((a, b) => b.value - a.value)
         .map((c) => (
-          <span key={c.id} className={'money-chip ' + (c.kind !== 'money' ? 'act ' : '') + (fresh?.has(c.id) ? 'fresh' : '')} title={c.name}>
+          <span key={c.id} className={'kb-chip ' + (c.kind !== 'money' ? 'act ' : '') + (fresh?.has(c.id) ? 'fresh' : '')} title={c.kind === 'money' ? 'Para' : cname(c)}>
             {c.value}M
           </span>
         ))}
     </div>
+  );
+}
+
+const DIFF_RE = /\s*\((Kolay|Orta|Zor)\)$/;
+
+/** Rakip paneli: avatar, zorluk, sayaçlar, elindeki kartların sırtı ve masası */
+function OppPanel({ p, state, turn, fresh, onOpen }: { p: VPlayer; state: RoomState; turn: boolean; fresh: Set<string>; onOpen: () => void }) {
+  const diff = p.name.match(DIFF_RE)?.[1];
+  const base = p.name.replace(DIFF_RE, '');
+  const backs = Math.min(p.handCount, 7);
+  const offline = !state.seats.find((s) => s.id === p.id)?.connected;
+  return (
+    <section
+      className={'kb-panel kb-opp ' + (turn ? 'turn' : '')}
+      data-pid={p.id}
+      role="button"
+      tabIndex={0}
+      aria-label={`${p.name}: masasını büyük gör`}
+      onClick={onOpen}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && onOpen()}
+    >
+      <div className="kb-opp-head">
+        <div className="kb-who">
+          <Avatar name={p.name} color={colorOf(state, p.id)} size={48} />
+          <div className="kb-who-txt">
+            <div className="kb-name">
+              <span className="kb-name-t">{base}</span>
+              {diff && <span className={'kb-diff ' + diff.toLowerCase()}>{diff.toLocaleUpperCase('tr')}</span>}
+              {turn && <span className="kb-playing">oynuyor</span>}
+              {offline && <span title="Bağlantı koptu">📴</span>}
+            </div>
+            <div className="kb-stats">
+              <span>
+                <i className="ic-cards" />
+                {p.handCount} kart
+              </span>
+              <span>
+                <i className="ic-bank" />
+                {p.bankTotal}M banka
+              </span>
+              <span>
+                <i className="ic-star" />
+                {p.complete.length}/3 set
+              </span>
+            </div>
+          </div>
+        </div>
+        <div className="kb-fan" aria-label={`Elinde ${p.handCount} kart`}>
+          {Array.from({ length: backs }, (_, i) => {
+            const mid = (backs - 1) / 2;
+            const d = i - mid;
+            return <div key={i} style={{ transform: `rotate(${d * 6}deg) translateY(${Math.abs(d) * 1.5}px)` }} />;
+          })}
+        </div>
+      </div>
+      <OppTable p={p} fresh={fresh} />
+    </section>
   );
 }
 
@@ -446,103 +454,236 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
   const iPay = tgt && tgt.stage === 'pay' && tgt.pid === me.id;
   const myNoCount = hand.filter((c) => c.action === 'no').length;
 
-  const status = v.winner
-    ? 'Oyun bitti'
-    : v.turn === me.id
-      ? v.phase === 'discard'
-        ? 'Fazla kartları at'
-        : `Sıra sende · ${v.playsLeft} hak`
-      : `Sıra: ${turnP.name}`;
-  const statusFull = showClock ? `${status} · ⏰ ${Math.ceil(turnRem / 1000)}` : status;
+  const turnSec = Math.ceil(turnRem / 1000);
+  const mine = v.turn === me.id && !v.winner;
+  const status = v.winner ? 'Oyun bitti' : mine ? (v.phase === 'discard' ? 'Fazla kartları at' : `Sıra sende · ${v.playsLeft} hak`) : `Sıra: ${turnP.name}`;
+  const statusNode = (
+    <div className={'kb-pill ' + (mine ? 'me' : '')} role="status">
+      <span className="kb-dot" />
+      <span className="kb-pill-t">{v.winner ? 'Oyun bitti' : mine ? (v.phase === 'discard' ? 'Kart at' : 'Sıra sende') : turnP.name.replace(DIFF_RE, '')}</span>
+      {mine && v.phase === 'play' && !v.winner && (
+        <>
+          <span className="kb-sep" />
+          <span className="kb-hak">
+            {v.playsLeft} hak
+            <span className="kb-pips">
+              {[0, 1, 2].map((i) => (
+                <i key={i} className={i < v.playsLeft ? 'on' : ''} />
+              ))}
+            </span>
+          </span>
+        </>
+      )}
+      {showClock && (
+        <span className={'kb-clock ' + (turnRem < 10000 ? 'low' : '')}>
+          ⏱ {turnSec}
+          <span className="kb-sn"> sn</span>
+        </span>
+      )}
+    </div>
+  );
+
+  // Seçili el kartı için hızlı eylemler (tasarımdaki "Masaya oyna / Bankaya koy / Vazgeç")
+  const selCard = sel ? hand.find((c) => c.id === sel) : undefined;
+  const selOpts = selCard ? options(selCard) : [];
+  const playOpt = selOpts.find((o) => !o.label.includes('Bankaya'));
+  const bankOpt = selOpts.find((o) => o.label.includes('Bankaya'));
+  const runPlay = () => {
+    if (!playOpt) return;
+    if (playOpt.disabled) return toast(playOpt.hint ?? playOpt.label.replace(/^\S+\s/, ''), 'info');
+    playOpt.run();
+  };
+  const actorOf = (text: string) => players.find((p) => text.startsWith(p.name));
+  const feedActor = lastLog ? actorOf(lastLog.text) : undefined;
+  const hasWild = COLORS.some((c) => me.sets[c]?.cards.some((x) => x.kind === 'wild'));
+  const dragZone = ghost?.zone;
 
   return (
-    <div className="game">
-      <TopBar state={state} conn={conn} title="🃏 Kart Baronu" status={statusFull} isMine={v.turn === me.id} onLeave={onLeave} />
-      <div className="deal">
+    <div className="game kb">
+      <TopBar
+        state={state}
+        conn={conn}
+        className="kb-top"
+        sub
+        title={
+          <span className="kb-brand">
+            <span className="kb-logo">🃏</span>
+            Kart Baronu
+          </span>
+        }
+        status={status}
+        statusNode={statusNode}
+        isMine={v.turn === me.id}
+        onLeave={onLeave}
+      />
+      <div className="kb-body">
         {/* Rakipler */}
-        <div className="opponents">
+        <div className={'kb-opps ' + (opps.length > 1 ? 'multi' : '')}>
           {opps.map((p) => (
-            <button key={p.id} data-pid={p.id} className={'opp ' + (v.turn === p.id ? 'turn' : '')} onClick={() => setFlow({ kind: 'opp', pid: p.id })}>
-              <div className="row" style={{ gap: 6 }}>
-                <Avatar name={p.name} color={colorOf(state, p.id)} size={22} />
-                <div className="name">{p.name}</div>
-                {!state.seats.find((s) => s.id === p.id)?.connected && <span title="Bağlantı koptu">📴</span>}
-              </div>
-              <div className="meta">
-                <span>🂠 {p.handCount}</span>
-                <span>🏦 {p.bankTotal}M</span>
-                <span>⭐ {p.complete.length}/3</span>
-              </div>
-              <OppTable p={p} fresh={fresh} />
-            </button>
+            <OppPanel key={p.id} p={p} state={state} turn={v.turn === p.id} fresh={fresh} onOpen={() => setFlow({ kind: 'opp', pid: p.id })} />
           ))}
         </div>
 
-        {/* Orta alan */}
-        <div className="table-mid">
-          <div className="pile">{v.deckCount}</div>
-          {v.discardTop ? <DealCardView card={v.discardTop} mini /> : <div className="dcard mini facedown" style={{ opacity: 0.3 }} />}
-          <div className="grow small">
-            {pd ? (
-              <div className="pending-banner">
-                <b>{pd.cardName}:</b> {pendingDesc}
-                {tgt && (
-                  <div className="muted small">
-                    {tgt.stage === 'respond' && `${nameOf(tgt.pid)} karar veriyor…`}
-                    {tgt.stage === 'counter' && `${nameOf(pd.actorId)} "Hayır!"a karşılık veriyor…`}
-                    {tgt.stage === 'pay' && `${nameOf(tgt.pid)} ödeme seçiyor…`}
-                  </div>
-                )}
+        {/* Masa: deste, atılanlar, durum */}
+        <section className="kb-mid" aria-label="Masa">
+          <div className="kb-mid-row">
+            <div className="kb-pilewrap">
+              <div className="kb-deck">
+                <div>{v.deckCount}</div>
               </div>
-            ) : (
-              <>
-                <div className="muted">
-                  {v.turn === me.id ? (v.phase === 'discard' ? 'Elinde 7\'den fazla kart var.' : 'Kartına dokun ya da yukarı sürükle.') : `${turnP.name} oynuyor…`}
+              <div className="kb-cap">Deste</div>
+            </div>
+            <div className="kb-pilewrap kb-discard">
+              {v.discardTop ? <DealCardView card={v.discardTop} /> : <div className="kb-nopile">↺</div>}
+              <div className="kb-cap">Atılanlar</div>
+            </div>
+            <div className="kb-info">
+              {pd ? (
+                <div className="kb-msg pending">
+                  <div className="kb-msg-t">{pd.cardName}</div>
+                  <div className="kb-msg-d">{pendingDesc}</div>
+                  {tgt && (
+                    <div className="kb-msg-s">
+                      {tgt.stage === 'respond' && `${nameOf(tgt.pid)} karar veriyor…`}
+                      {tgt.stage === 'counter' && `${nameOf(pd.actorId)} "Hayır!"a karşılık veriyor…`}
+                      {tgt.stage === 'pay' && `${nameOf(tgt.pid)} ödeme seçiyor…`}
+                    </div>
+                  )}
                 </div>
-                {lastLog && (
-                  <div className="feed-line" key={lastLog.t + lastLog.text}>
-                    {lastLog.text}
+              ) : (
+                <div className={'kb-msg ' + (mine ? 'me' : '')}>
+                  <div className="kb-msg-t">
+                    {v.winner ? 'Oyun bitti' : mine ? (v.phase === 'discard' ? 'Fazla kartın var' : 'Sıra sende!') : `${turnP.name.replace(DIFF_RE, '')} oynuyor…`}
                   </div>
-                )}
-              </>
-            )}
+                  <div className="kb-msg-d">
+                    {mine
+                      ? v.phase === 'discard'
+                        ? "Elinde 7'den fazla kart var, fazlasını at."
+                        : v.playsLeft > 0
+                          ? `Bir kartına dokun ya da yukarı sürükle. Bu tur ${v.playsLeft} kart daha oynayabilirsin.`
+                          : 'Bu turdaki hakların bitti. Turu bitir.'
+                      : 'Sıranı bekle; masadaki yeni kartlar parlar.'}
+                  </div>
+                </div>
+              )}
+              {lastLog && (
+                <div className="kb-feed" key={lastLog.t + lastLog.text}>
+                  {feedActor && <Avatar name={feedActor.name} color={colorOf(state, feedActor.id)} size={22} />}
+                  <span>
+                    {feedActor ? (
+                      <>
+                        <b>{feedActor.name}</b>
+                        {lastLog.text.slice(feedActor.name.length)}
+                      </>
+                    ) : (
+                      lastLog.text
+                    )}
+                  </span>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-        {showClock && (
-          <div className={'turn-timer ' + (turnRem < 10000 ? 'low' : '')}>
-            <div style={{ width: `${Math.min(100, (turnRem / turnTotal) * 100)}%` }} />
-          </div>
-        )}
+          {showClock && (
+            <div className={'kb-timer ' + (turnRem < 10000 ? 'low' : '')}>
+              <div className="kb-track">
+                <div style={{ width: `${Math.min(100, (turnRem / turnTotal) * 100)}%` }} />
+              </div>
+              <span>{turnSec} sn</span>
+            </div>
+          )}
+        </section>
 
-        {/* Benim alanım */}
-        <div className="my-area">
-          <div>
-            <div className="zone-title">
-              <span>🏘️ Mülklerim · ⭐ {me.complete.length}/3 set</span>
-              {myTurn && COLORS.some((c) => me.sets[c]?.cards.some((x) => x.kind === 'wild')) && <span style={{ textTransform: 'none' }}>Jokere dokun: renk değiştir</span>}
+        {/* Mülklerim + Bankam */}
+        <div className="kb-mine">
+          <section className={'kb-panel kb-props ' + (dragZone === 'prop' ? 'hot' : '')} data-zone={ghost && zonesFor(ghost.card).some((z) => z.id === 'prop') ? 'prop' : undefined} aria-label="Mülklerim">
+            <div className="kb-sec-head">
+              <div className="kb-sec-t">
+                <span className="kb-ico">🏘️ </span>MÜLKLERİM
+              </div>
+              <div className="kb-setcount">
+                <span className="kb-hide-m">Tamamlanan set</span>
+                <span className="kb-stars">
+                  {[0, 1, 2].map((i) => (
+                    <i key={i} className={i < me.complete.length ? 'on' : ''}>
+                      ★
+                    </i>
+                  ))}
+                </span>
+                <b>{me.complete.length}/3</b>
+              </div>
             </div>
-            <PropArea p={me} fresh={fresh} onWild={v.turn === me.id && !v.pending && v.phase === 'play' ? (card, from) => setFlow({ kind: 'moveWild', card, from }) : undefined} />
-          </div>
-          <div>
-            <div className="zone-title">
-              <span>🏦 Bankam · {me.bankTotal}M</span>
+            {myTurn && hasWild && <div className="kb-hint">Jokere dokun: rengini değiştir</div>}
+            <PropArea
+              p={me}
+              fresh={fresh}
+              onWild={myTurn ? (card, from) => setFlow({ kind: 'moveWild', card, from }) : undefined}
+              empty={
+                <div className="kb-slots">
+                  {[1, 2, 3].map((i) => (
+                    <div key={i} className="kb-slot">
+                      <span className="kb-hide-m">Set {i}</span>
+                    </div>
+                  ))}
+                  <div className="kb-slots-txt">Henüz mülk yok. Mülk kartlarını buraya sürükle; 3 farklı renkte tam set toplayan kazanır.</div>
+                </div>
+              }
+            />
+          </section>
+
+          <section className={'kb-panel kb-bank ' + (dragZone === 'bank' ? 'hot' : '')} data-zone={ghost && zonesFor(ghost.card).some((z) => z.id === 'bank') ? 'bank' : undefined} aria-label="Bankam">
+            <div className="kb-sec-head">
+              <div className="kb-sec-t">
+                <span className="kb-ico">🏦 </span>BANKAM
+              </div>
+              <div className="kb-bank-total">{me.bankTotal}M</div>
             </div>
-            <BankRow p={me} fresh={fresh} />
-          </div>
+            <div className={'kb-bank-box ' + (me.bank.length ? 'has' : '')}>
+              {me.bank.length ? (
+                <BankRow p={me} fresh={fresh} />
+              ) : (
+                <>
+                  <div className="kb-bank-empty">Banka boş</div>
+                  <div className="kb-bank-tip">Para ya da aksiyon kartlarını buraya koy</div>
+                </>
+              )}
+            </div>
+          </section>
         </div>
 
-        {/* El */}
-        <div className="hand-wrap">
-          <div className="row">
-            <div className="zone-title grow" style={{ margin: 0 }}>
-              <span>🂠 Elim ({hand.length})</span>
+        {/* Elim */}
+        <section className="kb-hand hand-wrap" aria-label="Elim">
+          <div className="kb-hand-head">
+            <span className="kb-sec-t">ELİM</span>
+            <span className="kb-count">{hand.length}</span>
+            {!selCard && hand.length > 3 && <span className="kb-swipe">Kaydır →</span>}
+          </div>
+          {selCard && (
+            <div className="kb-selbar">
+              <div className="kb-seltxt">
+                <b>{cname(selCard)}</b> seçildi
+              </div>
+              {playOpt && (
+                <button className={'kb-btn play ' + (playOpt.disabled ? 'off' : '')} onClick={runPlay}>
+                  {selCard.kind === 'property' || selCard.kind === 'wild' ? 'Mülklerime koy' : 'Masaya oyna'}
+                </button>
+              )}
+              {bankOpt && (
+                <button className="kb-btn bank" onClick={bankOpt.run}>
+                  Bankaya koy · {selCard.value}M
+                </button>
+              )}
+              <button className="kb-btn ghost" onClick={() => setSel(null)}>
+                Vazgeç
+              </button>
             </div>
-            <button className="btn small icon-sq" onClick={() => setTut(true)} aria-label="Nasıl oynanır">
-              ❔
+          )}
+          <div className="kb-hand-actions">
+            <button className="kb-sq" onClick={() => setTut(true)} aria-label="Nasıl oynanır">
+              ?
             </button>
             {!state.local && (
               <div className="react-wrap">
-                <button className="btn small icon-sq" onClick={() => setReactOpen((o) => !o)} aria-label="Emoji tepki">
+                <button className="kb-sq" onClick={() => setReactOpen((o) => !o)} aria-label="Emoji tepki">
                   😀
                 </button>
                 {reactOpen && (
@@ -556,13 +697,11 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
                 )}
               </div>
             )}
-            {v.turn === me.id && v.phase === 'play' && !v.pending && (
-              <button className="btn small primary" onClick={() => act({ type: 'endTurn' })}>
-                Turu Bitir ⏭
-              </button>
-            )}
+            <button className="kb-end" disabled={!(v.turn === me.id && v.phase === 'play' && !v.pending)} onClick={() => act({ type: 'endTurn' })}>
+              Turu Bitir <span aria-hidden>➜</span>
+            </button>
           </div>
-          <div className="hand">
+          <div className="kb-cards">
             {hand.map((c) => (
               <DealCardView
                 key={c.id}
@@ -572,14 +711,13 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
                 onClick={() => {
                   if (!myTurn) return toast(v.turn === me.id ? 'Önce bekleyen işlemi bitir' : 'Sıra sende değil', 'info');
                   if (v.playsLeft <= 0) return toast('Bu tur 3 kart oynadın. Turu bitir.', 'info');
-                  setSel(c.id);
-                  setFlow({ kind: 'menu', card: c });
+                  setSel(sel === c.id ? null : c.id);
                 }}
               />
             ))}
-            {hand.length === 0 && <div className="muted small" style={{ padding: 20 }}>Elin boş. Sıran gelince 5 kart çekeceksin.</div>}
+            {hand.length === 0 && <div className="kb-empty">Elin boş. Sıran gelince 5 kart çekeceksin.</div>}
           </div>
-        </div>
+        </section>
       </div>
 
       {/* Sürükleme */}

@@ -164,13 +164,21 @@ export function TopBar({
   status,
   isMine,
   onLeave,
+  statusNode,
+  className,
+  sub,
 }: {
   state: RoomState;
   conn: Conn;
-  title: string;
+  title: ReactNode;
   status: string;
   isMine: boolean;
   onLeave: () => void;
+  /** Durum hapının yerine özel içerik (Kart Baronu) */
+  statusNode?: ReactNode;
+  className?: string;
+  /** Başlığın altındaki satır; verilirse oda kodu orada gösterilir */
+  sub?: boolean;
 }) {
   const [drawer, setDrawer] = useState<null | 'log' | 'chat'>(null);
   const chatCount = state.chat.filter((m) => !isReaction(m.text)).length;
@@ -202,7 +210,7 @@ export function TopBar({
           🎯 Sıra sende!
         </div>
       )}
-      <div className="topbar">
+      <div className={'topbar ' + (className ?? '')}>
         <button
           className="icon-btn"
           onClick={() => {
@@ -213,13 +221,26 @@ export function TopBar({
           ←
         </button>
         <div className="col grow" style={{ gap: 2, minWidth: 0 }}>
-          <div className="title">
-            {title} {state.code && <span className="muted small">· Oda {state.code}</span>}
+          {sub ? (
+            <>
+              <div className="title">{title}</div>
+              {state.code && (
+                <div className="sub">
+                  Oda <b>{state.code}</b>
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="title">
+              {title} {state.code && <span className="muted small">· Oda {state.code}</span>}
+            </div>
+          )}
+        </div>
+        {statusNode ?? (
+          <div className={'status-pill ' + (isMine ? 'me' : '')} style={{ maxWidth: '46vw' }}>
+            {status}
           </div>
-        </div>
-        <div className={'status-pill ' + (isMine ? 'me' : '')} style={{ maxWidth: '46vw' }}>
-          {status}
-        </div>
+        )}
         <button className="icon-btn" onClick={() => setDrawer('log')} aria-label="Hamle geçmişi">
           📜
         </button>
