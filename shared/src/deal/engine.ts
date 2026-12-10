@@ -194,16 +194,20 @@ function current(s: DealState): DPlayer {
   return s.players[s.turn];
 }
 
+export function setsToWin(s: DealState): number {
+  return s.settings.setsToWin ?? 3;
+}
+
 function checkWin(s: DealState, ctx: Ctx) {
   if (s.winner) return;
   // Sırası gelen oyuncuya öncelik
   const order = [...s.players.slice(s.turn), ...s.players.slice(0, s.turn)];
   for (const p of order) {
-    if (completeColors(p).length >= 3) {
+    if (completeColors(p).length >= setsToWin(s)) {
       s.winner = p.id;
       s.phase = 'over';
       s.pending = null;
-      pushLog(s, `🏆 ${p.name} 3 farklı renkte tam seti tamamladı ve KAZANDI!`, ctx.now);
+      pushLog(s, `🏆 ${p.name} ${setsToWin(s)} farklı renkte tam seti tamamladı ve KAZANDI!`, ctx.now);
       pushEvent(s, { type: 'win', pid: p.id });
       return;
     }
@@ -659,6 +663,7 @@ export const dealEngine: Engine<DealState, DealAction, DealSettings> = {
       settings: {
         noSeconds: Math.max(5, Math.min(60, settings?.noSeconds ?? 15)),
         turnSeconds: settings?.turnSeconds ? Math.max(20, Math.min(600, settings.turnSeconds)) : 0,
+        setsToWin: Math.max(3, Math.min(6, Math.floor(settings?.setsToWin ?? 3))),
       },
       turnDeadline: 0,
     };
@@ -730,6 +735,7 @@ export const dealEngine: Engine<DealState, DealAction, DealSettings> = {
       turn: s.players[s.turn].id,
       turnNo: s.turnNo,
       turnDeadline: s.turnDeadline,
+      setsToWin: setsToWin(s),
       playsLeft: s.playsLeft,
       phase: s.phase,
       pending: s.pending,

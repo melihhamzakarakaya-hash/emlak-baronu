@@ -19,7 +19,7 @@ export const GAME_META: Record<GameType, { title: string; art: string; desc: str
   deal: {
     title: 'Kart Baronu',
     art: '🃏',
-    desc: 'Hızlı kart oyunu: mülk setleri topla, kira iste, set çal. 3 seti ilk tamamlayan kazanır!',
+    desc: 'Hızlı kart oyunu: mülk setleri topla, kira iste, set çal. 3–6 seti (sen seç) ilk tamamlayan kazanır!',
     chips: ['2–5 oyuncu', '106 kart', '~15 dk', 'Hayır!'],
   },
 };

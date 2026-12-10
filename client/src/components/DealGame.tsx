@@ -134,14 +134,14 @@ function useReactions(state: RoomState) {
 }
 
 const TUT_STEPS = [
-  { e: '🎯', t: 'Amaç', d: '3 farklı renkte TAM mülk seti toplayan kazanır. Setin üstündeki 2/3 gibi sayı kaç kart olduğunu gösterir.' },
+  { e: '🎯', t: 'Amaç', d: '{N} farklı renkte TAM mülk seti toplayan kazanır. Setin üstündeki 2/3 gibi sayı kaç kart olduğunu gösterir.' },
   { e: '🂠', t: 'Turun', d: 'Sıran gelince 2 kart çekersin ve en fazla 3 kart oynarsın. Kartına dokun ya da yukarı sürükleyip bir alana bırak.' },
   { e: '🏦', t: 'Banka', d: 'Para ve aksiyon kartlarını bankaya koyabilirsin. Senden kira istenince bankadan ödersin; para yetmezse mülklerin gider!' },
   { e: '⚡', t: 'Aksiyonlar', d: '🧾 Kira, 💼 Tahsildar, 🦊 Kapkaç, 💥 Set Kapan ile rakiplerinden para ve mülk al. ✋ Hayır! sana yapılan aksiyonu iptal eder; kimde olduğu belli olmaz.' },
   { e: '👀', t: 'Masayı izle', d: 'Rakiplerin yere açtığı kartlar üstte görünür; yeni gelen kartlar parlar. Bitince "Turu Bitir"e bas, elinde en fazla 7 kart kalabilir.' },
 ];
 
-function Tutorial({ onClose }: { onClose: () => void }) {
+function Tutorial({ onClose, need }: { onClose: () => void; need: number }) {
   const [i, setI] = useState(0);
   const st = TUT_STEPS[i];
   const last = i === TUT_STEPS.length - 1;
@@ -150,7 +150,7 @@ function Tutorial({ onClose }: { onClose: () => void }) {
       <div className="tut">
         <div className="tut-emoji">{st.e}</div>
         <h3>{st.t}</h3>
-        <p>{st.d}</p>
+        <p>{st.d.replace('{N}', String(need))}</p>
         <div className="tut-dots">
           {TUT_STEPS.map((_, j) => (
             <span key={j} className={j === i ? 'on' : ''} />
@@ -277,7 +277,7 @@ function OppPanel({ p, state, turn, fresh, onOpen }: { p: VPlayer; state: RoomSt
               </span>
               <span>
                 <i className="ic-star" />
-                {p.complete.length}/3 set
+                {p.complete.length}/{state.view.setsToWin ?? 3} set
               </span>
             </div>
           </div>
@@ -297,6 +297,7 @@ function OppPanel({ p, state, turn, fresh, onOpen }: { p: VPlayer; state: RoomSt
 
 export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Conn; onLeave: () => void }) {
   const v = state.view;
+  const need: number = v.setsToWin ?? 3;
   const players: VPlayer[] = v.players;
   const me = players.find((p) => p.id === state.me)!;
   const opps = players.filter((p) => p.id !== state.me);
@@ -603,13 +604,13 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
               <div className="kb-setcount">
                 <span className="kb-hide-m">Tamamlanan set</span>
                 <span className="kb-stars">
-                  {[0, 1, 2].map((i) => (
+                  {Array.from({ length: need }, (_, i) => (
                     <i key={i} className={i < me.complete.length ? 'on' : ''}>
                       ★
                     </i>
                   ))}
                 </span>
-                <b>{me.complete.length}/3</b>
+                <b>{me.complete.length}/{need}</b>
               </div>
             </div>
             {myTurn && hasWild && <div className="kb-hint">Jokere dokun: rengini değiştir</div>}
@@ -790,7 +791,7 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
         </div>
       ))}
 
-      {tut && !v.winner && !iRespond && !iPay && <Tutorial onClose={closeTut} />}
+      {tut && !v.winner && !iRespond && !iPay && <Tutorial onClose={closeTut} need={need} />}
 
       {v.winner && <WinnerOverlay state={state} conn={conn} winner={v.winner} onLeave={onLeave} />}
     </div>
@@ -1075,7 +1076,7 @@ function FlowModal({
             <div className="grow">
               <b>{p.name}</b>
               <div className="muted small">
-                Elinde {p.handCount} kart · ⭐ {p.complete.length}/3 set
+                Elinde {p.handCount} kart · ⭐ {p.complete.length}/{state.view.setsToWin ?? 3} set
               </div>
             </div>
             <button className="btn small" onClick={onClose}>

@@ -63,6 +63,7 @@ export interface ChatMsg {
 export interface DealSettings {
   noSeconds: number; // Hayır! karar süresi
   turnSeconds?: number; // tur süresi (0 = kapalı)
+  setsToWin?: number; // kazanmak için gereken tam set sayısı (3-6)
 }
 
 export interface BoardSettings {
@@ -81,7 +82,7 @@ export interface CizSettingsBase {
 export type AnySettings = Partial<DealSettings & BoardSettings & CizSettingsBase>;
 
 export const DEFAULT_SETTINGS: Record<GameType, AnySettings> = {
-  deal: { noSeconds: 15, turnSeconds: 90 },
+  deal: { noSeconds: 15, turnSeconds: 90, setsToWin: 3 },
   board: { startMoney: 1500, timeLimitMin: 0, parkingPot: false },
   ciz: { rounds: 3, drawSeconds: 80, customWords: '' },
 };

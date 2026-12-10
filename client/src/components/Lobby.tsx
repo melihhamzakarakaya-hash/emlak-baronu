@@ -22,6 +22,16 @@ function SettingsEditor({ game, settings, onChange, disabled }: { game: GameType
           </select>
         </div>
         <div className="setting">
+          <span>Bitiş: kazanmak için tam set sayısı</span>
+          <select disabled={disabled} value={settings.setsToWin ?? 3} onChange={(e) => onChange({ setsToWin: +e.target.value })}>
+            {[3, 4, 5, 6].map((n) => (
+              <option key={n} value={n}>
+                {n} set
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="setting">
           <span>Tur süresi (dolunca tur otomatik biter)</span>
           <select disabled={disabled} value={settings.turnSeconds ?? 0} onChange={(e) => onChange({ turnSeconds: +e.target.value })}>
             <option value={0}>Kapalı</option>

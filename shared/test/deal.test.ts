@@ -217,6 +217,33 @@ describe('Kazanma kontrolü', () => {
     expect(s.winner).toBeNull();
   });
 
+  it('bitiş set sayısı 4 seçilince 3 set yetmez, 4. set kazandırır', () => {
+    const players = [0, 1].map((i) => ({ id: 'p' + i, name: 'O' + i }));
+    const s = dealEngine.setup(players, { noSeconds: 15, setsToWin: 4 }, ctx());
+    for (const p of s.players) p.hand = [];
+    s.turn = 0;
+    s.playsLeft = 3;
+    const a = s.players[0];
+    a.sets.brown = { cards: [prop('brown'), prop('brown')] };
+    a.sets.darkblue = { cards: [prop('darkblue'), prop('darkblue')] };
+    a.sets.utility = { cards: [prop('utility')] };
+    a.sets.green = { cards: [prop('green'), prop('green')] };
+    const u = prop('utility');
+    const g = prop('green');
+    a.hand = [u, g];
+    dealEngine.act(s, 'p0', { type: 'property', cardId: u.id, color: 'utility' }, ctx());
+    expect(s.winner).toBeNull();
+    dealEngine.act(s, 'p0', { type: 'property', cardId: g.id, color: 'green' }, ctx());
+    expect(s.winner).toBe('p0');
+  });
+
+  it('bitiş set sayısı 3-6 aralığına sıkıştırılır', () => {
+    const players = [0, 1].map((i) => ({ id: 'p' + i, name: 'O' + i }));
+    expect(dealEngine.setup(players, { noSeconds: 15, setsToWin: 9 }, ctx()).settings.setsToWin).toBe(6);
+    expect(dealEngine.setup(players, { noSeconds: 15, setsToWin: 1 }, ctx()).settings.setsToWin).toBe(3);
+    expect(dealEngine.setup(players, { noSeconds: 15 }, ctx()).settings.setsToWin).toBe(3);
+  });
+
   it('Set Kapan ile çalınan set kazandırabilir', () => {
     const s = newGame(2);
     const [a, b] = s.players;

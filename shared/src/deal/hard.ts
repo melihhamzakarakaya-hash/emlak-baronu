@@ -6,9 +6,9 @@ import { COLORS, COLOR_INFO, cardFitsColor, type DealCard } from './cards';
 import { completeColors, dealEngine, getPlayer, isComplete, rentFor, type DealAction, type DealState, type DPlayer } from './engine';
 import { chooseDealPayment } from './bot';
 
-function playerScore(p: DPlayer, isMe: boolean, opps: DPlayer[]): number {
+function playerScore(p: DPlayer, isMe: boolean, opps: DPlayer[], need: number): number {
   const done = completeColors(p).length;
-  if (done >= 3) return 100000;
+  if (done >= need) return 100000;
   let sc = done * done * 25;
   for (const c of COLORS) {
     const g = p.sets[c];
@@ -47,8 +47,9 @@ function evaluate(s: DealState, pid: string): number {
   const me = getPlayer(s, pid)!;
   if (s.winner) return s.winner === pid ? 1e6 : -1e6;
   const opps = s.players.filter((p) => p.id !== pid);
-  const mine = playerScore(me, true, opps);
-  const os = opps.map((o) => playerScore(o, false, []));
+  const need = s.settings.setsToWin ?? 3;
+  const mine = playerScore(me, true, opps, need);
+  const os = opps.map((o) => playerScore(o, false, [], need));
   const best = Math.max(...os);
   const rest = os.reduce((a, b) => a + b, 0) - best;
   return mine - best * 0.9 - rest * 0.2;
