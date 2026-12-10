@@ -16,6 +16,29 @@
   font-family: 'Rubik', system-ui, -apple-system, 'Segoe UI', sans-serif;
   color: var(--text);
   -webkit-tap-highlight-color: transparent;
+  /* iPhone: yatay çevirince yazı büyümesin, hızlı dokunuşta ekran yakınlaşmasın */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
+/* iPhone: uzun basınca metin seçimi / "Kopyala" menüsü açılmasın (yazı alanları hariç) */
+button,
+.btn,
+.kc,
+.kb,
+.board,
+.game-card,
+img {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+input,
+textarea,
+.room-code {
+  -webkit-user-select: text;
+  user-select: text;
 }
 
 * {
@@ -31,11 +54,19 @@ body,
 }
 
 body {
+  background-color: var(--bg);
+  overscroll-behavior: none;
+}
+/* Arka plan sabit katmanda: iPhone Safari background-attachment: fixed desteklemiyor */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background: radial-gradient(1200px 600px at 10% -10%, #4c1d95 0%, transparent 60%),
     radial-gradient(900px 600px at 110% 10%, #9d174d 0%, transparent 55%), radial-gradient(800px 500px at 50% 120%, #0e7490 0%, transparent 60%),
     var(--bg);
-  background-attachment: fixed;
-  overscroll-behavior: none;
 }
 
 button {
@@ -56,6 +87,20 @@ select {
   padding: 12px 14px;
   width: 100%;
   outline: none;
+}
+select {
+  -webkit-appearance: none;
+  appearance: none;
+  background-color: rgba(0, 0, 0, 0.25);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23f5f3ff' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+  padding-right: 36px;
+}
+input,
+textarea {
+  -webkit-appearance: none;
+  appearance: none;
 }
 input:focus,
 select:focus {
@@ -330,6 +375,10 @@ select option {
   min-width: 120px;
   padding: 8px 10px;
 }
+.setting select {
+  padding-right: 32px;
+  background-position: right 10px center;
+}
 .toggle {
   width: 52px;
   height: 30px;
@@ -498,6 +547,7 @@ select option {
 .modal {
   width: min(560px, 100%);
   max-height: 88vh;
+  max-height: 88dvh;
   overflow-y: auto;
   background: linear-gradient(180deg, #2a2266, #1d1748);
   border: 1px solid var(--line);
@@ -1020,6 +1070,7 @@ select option {
 .board-wrap {
   flex: none;
   width: min(100%, 92vh, 760px);
+  width: min(100%, 92dvh, 760px);
   aspect-ratio: 1;
   margin: 0 auto;
   position: relative;
@@ -1027,6 +1078,7 @@ select option {
 @media (max-width: 899px) {
   .board-wrap {
     width: min(100%, 70vh);
+    width: min(100%, 70dvh);
   }
 }
 .board {
@@ -1700,6 +1752,7 @@ textarea {
 .opponents {
   flex: none;
   max-height: 40vh;
+  max-height: 40dvh;
   overflow-y: auto;
   align-items: flex-start;
 }

@@ -8,6 +8,9 @@ body:has(.kb) {
   background-image: radial-gradient(900px 600px at 0% 0%, rgba(109, 40, 217, 0.45), transparent 60%),
     radial-gradient(800px 700px at 100% 30%, rgba(190, 24, 93, 0.32), transparent 60%);
 }
+body:has(.kb)::before {
+  display: none;
+}
 
 .kb {
   --kb-text: #f4f1ff;
