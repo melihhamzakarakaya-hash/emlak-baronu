@@ -57,6 +57,8 @@ export interface DealState {
   settings: DealSettings;
   /** Tur süresi bitişi (0 = süre sınırı yok) */
   turnDeadline: number;
+  /** Bekleyen aksiyon sırasında tur sayacı durur: durduğu an */
+  turnPausedAt?: number;
 }
 
 export type DealAction =
@@ -222,6 +224,7 @@ function startTurn(s: DealState, ctx: Ctx) {
   const n = p.hand.length === 0 ? 5 : 2;
   draw(s, p, n, ctx);
   s.turnDeadline = s.settings.turnSeconds ? ctx.now + s.settings.turnSeconds * 1000 : 0;
+  s.turnPausedAt = undefined;
   pushLog(s, `— ${p.name} sırası: ${n} kart çekti.`, ctx.now);
   pushEvent(s, { type: 'turn', pid: p.id });
 }
@@ -315,8 +318,12 @@ function advanceTarget(s: DealState, ctx: Ctx) {
   pd.idx++;
   if (pd.idx >= pd.targets.length) {
     s.pending = null;
-    // Aksiyon sırasında geçen süre için tura biraz zaman ekle
-    if (s.turnDeadline) s.turnDeadline = Math.max(s.turnDeadline, ctx.now + 15000);
+    // Aksiyon sırasında tur sayacı durmuştu: kaldığı yerden devam etsin (en az 10 sn kalsın)
+    if (s.turnDeadline) {
+      const paused = s.turnPausedAt ? ctx.now - s.turnPausedAt : 0;
+      s.turnDeadline = Math.max(s.turnDeadline + paused, ctx.now + 10000);
+    }
+    s.turnPausedAt = undefined;
     return;
   }
   startTarget(s, ctx);
@@ -637,6 +644,7 @@ function createPending(
     idx: 0,
     ...extra,
   };
+  s.turnPausedAt = ctx.now;
   pushEvent(s, { type: 'action', kind, actor: actorId });
   startTarget(s, ctx);
   return null;

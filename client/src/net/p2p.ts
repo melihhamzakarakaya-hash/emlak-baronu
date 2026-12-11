@@ -3,12 +3,27 @@
 // kurallar orada işler; katılanlar sadece hamle gönderir ve kendilerine ait görünümü alır.
 // Eşleşme için ücretsiz PeerJS sinyal sunucusu kullanılır (sadece bağlantı kurarken).
 import Peer, { type DataConnection } from 'peerjs';
-import { RoomManager, NO_BOTS, type AnySettings, type BotLevel, type GameType, type Room, type RoomState } from '../../../shared/src/index';
+import { RoomManager, NO_BOTS, type AnySettings, type BotLevel, type GameType, type Room, type RoomSnapshot, type RoomState } from '../../../shared/src/index';
 import { Emitter, type Conn, type LiveStroke } from './conn';
 import { SESSION_KEY, type Session } from './online';
 
 const PREFIX = 'emlakbaronu-v1-';
 const TIMEOUT = 12000;
+/** Oda sahibinin tarayıcısında oda kaydı: sayfa yenilense de oda kaldığı yerden sürer */
+export const HOST_ROOM_KEY = 'baron.hostRoom';
+const SNAPSHOT_MAX_AGE = 12 * 60 * 60 * 1000;
+
+export function loadHostSnapshot(code?: string): RoomSnapshot | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(HOST_ROOM_KEY) || 'null') as RoomSnapshot | null;
+    if (!s || s.v !== 1 || (code && s.code !== code) || Date.now() - s.savedAt > SNAPSHOT_MAX_AGE) return null;
+    return s;
+  } catch {
+    return null;
+  }
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 type GuestMsg =
   | { t: 'join'; name: string; token?: string }
@@ -23,7 +38,8 @@ type HostMsg =
   | { t: 'state'; s: RoomState }
   | { t: 'ack'; id: number; error: string | null }
   | { t: 'live'; d: LiveStroke }
-  | { t: 'closed' };
+  | { t: 'closed' }
+  | { t: 'away' };
 
 function openPeer(id?: string): Promise<Peer> {
   return new Promise((resolve, reject) => {
@@ -32,15 +48,19 @@ function openPeer(id?: string): Promise<Peer> {
       peer.destroy();
       reject(new Error('Bağlantı sunucusuna ulaşılamadı. İnternetini kontrol et.'));
     }, TIMEOUT);
-    peer.once('open', () => {
-      clearTimeout(timer);
-      resolve(peer);
-    });
-    peer.once('error', (e: any) => {
+    // Sadece açılış sırasındaki hata eşi kapatsın; açıldıktan sonraki hatalar
+    // (ör. oda sahibi o an yok: peer-unavailable) geçicidir, eş yaşamaya devam etmeli.
+    const onErr = (e: any) => {
       clearTimeout(timer);
       peer.destroy();
       reject(e);
+    };
+    peer.once('open', () => {
+      clearTimeout(timer);
+      peer.off('error', onErr);
+      resolve(peer);
     });
+    peer.once('error', onErr);
   });
 }
 
@@ -75,6 +95,7 @@ export class PeerHostConn implements Conn {
         const { room, seat } = h.rooms.create(game, clean, code);
         h.room = room;
         h.seatId = seat.id;
+        saveSession({ code, name: clean, token: seat.token!, p2p: true, host: true });
         h.listen();
         h.publish();
         return h;
@@ -86,7 +107,57 @@ export class PeerHostConn implements Conn {
     return 'Oda kurulamadı, tekrar dene.';
   }
 
+  /** Sayfa yenilendikten / yanlışlıkla çıkıldıktan sonra odayı kayıttan geri kur */
+  static async restore(sess: Session): Promise<PeerHostConn | string> {
+    const snap = loadHostSnapshot(sess.code);
+    if (!snap) return 'Oda kaydı bulunamadı (çok eski olabilir). Yeni oda kur.';
+    const self = snap.seats.find((x) => x.token === sess.token);
+    if (!self) return 'Oda kaydı bulunamadı. Yeni oda kur.';
+    // Eski sayfanın kimliği sinyal sunucusunda birkaç saniye daha kayıtlı kalabilir: tekrar dene
+    let peer: Peer | null = null;
+    for (let i = 0; i < 15 && !peer; i++) {
+      try {
+        peer = await openPeer(PREFIX + snap.code);
+      } catch (e: any) {
+        if (e?.type !== 'unavailable-id') return e?.message || 'Oda yeniden açılamadı.';
+        await sleep(2000);
+      }
+    }
+    if (!peer) return 'Oda kodu hâlâ meşgul. Birkaç saniye sonra tekrar dene.';
+    const h = new PeerHostConn(peer);
+    h.room = h.rooms.restore(snap, self.id);
+    h.seatId = self.id;
+    if (h.room.host) h.room.host.systemLog(`🔌 ${self.name} (oda sahibi) geri döndü.`);
+    h.listen();
+    h.publish();
+    return h;
+  }
+
+  private persistTimer: ReturnType<typeof setTimeout> | undefined;
+  private persist(now = false) {
+    const save = () => {
+      this.persistTimer = undefined;
+      try {
+        localStorage.setItem(HOST_ROOM_KEY, JSON.stringify(this.rooms.snapshot(this.room)));
+      } catch {
+        /* kota dolu vb. */
+      }
+    };
+    if (now) {
+      clearTimeout(this.persistTimer);
+      return save();
+    }
+    this.persistTimer ??= setTimeout(save, 800);
+  }
+
+  private onHide = () => {
+    this.persist(true);
+    // Katılanlar beklemeden yeniden bağlanmaya başlasın
+    for (const c of this.conns.values()) this.send(c, { t: 'away' });
+  };
+
   private listen() {
+    window.addEventListener('pagehide', this.onHide);
     this.peer.on('connection', (conn) => {
       conn.on('data', (m) => this.onMessage(conn, m as GuestMsg));
       conn.on('close', () => this.onClose(conn));
@@ -178,7 +249,7 @@ export class PeerHostConn implements Conn {
     else {
       seat.connected = false;
       room.host?.setConnected(seatId, false);
-      room.host?.systemLog(`📴 ${seat.name} bağlantısı koptu. Aynı takma adla geri dönebilir.`);
+      room.host?.systemLog(`📴 ${seat.name} odadan düştü. Geri dönmesi bekleniyor.`);
     }
     this.publish();
   }
@@ -190,6 +261,7 @@ export class PeerHostConn implements Conn {
     }
     this.state = this.rooms.stateFor(this.room, this.seatId);
     this.em.emit(this.state);
+    this.persist();
   }
 
   subscribe(fn: (s: RoomState) => void) {
@@ -245,11 +317,25 @@ export class PeerHostConn implements Conn {
     return this.op(() => (this.room.status === 'playing' && !this.room.host?.over ? 'Oyun sürüyor.' : this.rooms.backToLobby(this.room)));
   }
 
-  leave() {
+  /** keep: oda kapanmaz, kayıt durur; ana sayfadan "Odana dön" ile kaldığın yerden sürer */
+  leave(keep = false) {
     clearInterval(this.timer);
-    for (const c of this.conns.values()) this.send(c, { t: 'closed' });
+    window.removeEventListener('pagehide', this.onHide);
+    if (keep) {
+      if (this.room.host && this.seatId) {
+        const me = this.room.seats.find((x) => x.id === this.seatId);
+        this.room.host.systemLog(`📴 ${me?.name ?? 'Oda sahibi'} (oda sahibi) odadan çıktı. Dönmesi bekleniyor.`);
+        this.publish();
+      }
+      this.persist(true);
+      for (const c of this.conns.values()) this.send(c, { t: 'away' });
+    } else {
+      clearTimeout(this.persistTimer);
+      for (const c of this.conns.values()) this.send(c, { t: 'closed' });
+      localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem(HOST_ROOM_KEY);
+    }
     setTimeout(() => this.peer.destroy(), 300);
-    localStorage.removeItem(SESSION_KEY);
   }
 }
 
@@ -265,7 +351,10 @@ export class PeerGuestConn implements Conn {
   private acks = new Map<number, (e: string | null) => void>();
   private liveFns = new Set<(d: LiveStroke) => void>();
   private closed = false;
+  private reconnecting = false;
   private session!: Session;
+  /** Oda sahibi odayı kapattı */
+  onClosed?: () => void;
 
   private constructor(private peer: Peer) {}
 
@@ -291,20 +380,31 @@ export class PeerGuestConn implements Conn {
   private connect(): Promise<string | null> {
     return new Promise((resolve) => {
       let done = false;
+      let conn: DataConnection | null = null;
       const finish = (e: string | null) => {
         if (done) return;
         done = true;
         clearTimeout(timer);
+        this.peer.off('error', onPeerErr);
+        if (e && conn) {
+          if (this.conn === conn) this.conn = null;
+          try {
+            conn.close();
+          } catch {
+            /* yok say */
+          }
+        }
         resolve(e);
       };
       const timer = setTimeout(() => finish('Odaya bağlanılamadı. Kod doğru mu, oda sahibi sayfayı açık tutuyor mu?'), TIMEOUT);
       const onPeerErr = (e: any) => {
         if (e?.type === 'peer-unavailable') finish('Bu kodla açık bir oda bulunamadı. Oda sahibinin sayfası açık olmalı.');
       };
-      this.peer.once('error', onPeerErr);
-      const conn = this.peer.connect(PREFIX + this.session.code, { reliable: true });
+      this.peer.on('error', onPeerErr);
+      conn = this.peer.connect(PREFIX + this.session.code, { reliable: true });
       this.conn = conn;
-      conn.on('open', () => conn.send({ t: 'join', name: this.session.name, token: this.session.token || undefined } satisfies GuestMsg));
+      const c = conn;
+      conn.on('open', () => c.send({ t: 'join', name: this.session.name, token: this.session.token || undefined } satisfies GuestMsg));
       conn.on('data', (raw) => {
         const m = raw as HostMsg;
         switch (m.t) {
@@ -330,12 +430,16 @@ export class PeerGuestConn implements Conn {
             break;
           case 'closed':
             this.closed = true;
-            this.onStatus?.(false);
-            alert('Oda sahibi odayı kapattı.');
+            localStorage.removeItem(SESSION_KEY);
+            this.onClosed?.();
+            break;
+          case 'away':
+            c.close();
             break;
         }
       });
       conn.on('close', () => {
+        if (this.conn !== c) return;
         if (!done) finish('Bağlantı kapandı.');
         else this.reconnect();
       });
@@ -343,15 +447,26 @@ export class PeerGuestConn implements Conn {
   }
 
   private async reconnect() {
-    if (this.closed) return;
+    if (this.closed || this.reconnecting) return;
+    this.reconnecting = true;
     this.onStatus?.(false);
-    for (let i = 0; i < 40 && !this.closed; i++) {
-      await new Promise((r) => setTimeout(r, 3000));
-      if (this.closed) return;
+    // Oda sahibi sayfayı yeniliyor olabilir: 15 dakikaya kadar dene
+    for (let i = 0; i < 300 && !this.closed; i++) {
+      await sleep(i < 5 ? 1500 : 3000);
+      if (this.closed) break;
+      if (this.peer.destroyed) {
+        // Eş bir sebeple kapandıysa yenisini aç
+        try {
+          this.peer = await openPeer();
+        } catch {
+          continue;
+        }
+      }
       if (this.peer.disconnected) this.peer.reconnect();
       const err = await this.connect();
-      if (!err) return;
+      if (!err) break;
     }
+    this.reconnecting = false;
   }
 
   subscribe(fn: (s: RoomState) => void) {
@@ -386,7 +501,8 @@ export class PeerGuestConn implements Conn {
     return () => void this.liveFns.delete(fn);
   }
 
-  leave() {
+  /** keep: kayıtlı oturum kalsın, ana sayfadan "Devam Et" ile aynı koltuğa dönülebilsin */
+  leave(keep = false) {
     this.closed = true;
     try {
       this.conn?.send({ t: 'leave' } satisfies GuestMsg);
@@ -394,6 +510,6 @@ export class PeerGuestConn implements Conn {
       /* yok say */
     }
     setTimeout(() => this.peer.destroy(), 300);
-    localStorage.removeItem(SESSION_KEY);
+    if (!keep) localStorage.removeItem(SESSION_KEY);
   }
 }

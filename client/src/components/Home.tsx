@@ -24,27 +24,55 @@ export const GAME_META: Record<GameType, { title: string; art: string; desc: str
   },
 };
 
-export function Home({ onPick, onResume }: { onPick: (g: GameType) => void; onResume: () => void }) {
+/** Sitede yer alan oyunlar */
+export const SITE_GAMES: GameType[] = ['deal'];
+
+export function Home({
+  onPick,
+  onResume,
+  onForget,
+  error,
+}: {
+  onPick: (g: GameType) => void;
+  onResume: () => void;
+  onForget: () => void;
+  error?: string | null;
+}) {
   const sess = savedSession();
   return (
     <div className="page">
       <div className="logo">BARON 🎩</div>
-      <div className="tagline">Arkadaşlarınla emlak & ticaret oyunları. Üyelik yok – oda kodu ve takma ad yeter.</div>
+      <div className="tagline">Arkadaşlarınla kart oyunu. Üyelik yok – oda kodu ve takma ad yeter.</div>
       {sess && (
-        <div className="panel row" style={{ marginBottom: 18 }}>
-          <div className="grow">
-            <b>Yarım kalan oyunun var</b>
-            <div className="muted small">
-              Oda {sess.code} · {sess.name}
+        <div className="panel col" style={{ marginBottom: 18, gap: 10 }}>
+          <div className="row">
+            <div className="grow">
+              <b>{sess.host ? 'Odan açık bekliyor' : 'Yarım kalan oyunun var'}</b>
+              <div className="muted small">
+                Oda {sess.code} · {sess.name}
+                {sess.host && ' · oda sahibi sensin'}
+              </div>
             </div>
+            <button className="btn primary" onClick={onResume}>
+              {sess.host ? 'Odana dön' : 'Devam Et'}
+            </button>
+            <button
+              className="icon-btn"
+              aria-label="Bu odayı unut"
+              title="Bu odayı unut"
+              onClick={() => {
+                if (confirm(sess.host ? 'Oda kapatılsın ve unutulsun mu?' : 'Bu oda unutulsun mu?')) onForget();
+              }}
+            >
+              ✕
+            </button>
           </div>
-          <button className="btn primary" onClick={onResume}>
-            Devam Et
-          </button>
+          {error && <div className="err">{error}</div>}
         </div>
       )}
+      {!sess && error && <div className="err" style={{ marginBottom: 14 }}>{error}</div>}
       <div className="game-cards">
-        {(['ciz', 'deal', 'board'] as GameType[]).map((g) => (
+        {SITE_GAMES.map((g) => (
           <button key={g} className={'game-card gc-' + g} onClick={() => onPick(g)}>
             <div className="art">{GAME_META[g].art}</div>
             <h2>{GAME_META[g].title}</h2>
@@ -63,9 +91,9 @@ export function Home({ onPick, onResume }: { onPick: (g: GameType) => void; onRe
       <div className="panel" style={{ marginTop: 22 }}>
         <b>Nasıl oynanır?</b>
         <ol className="muted" style={{ margin: '8px 0 0', paddingLeft: 20, lineHeight: 1.7 }}>
-          <li>Bir oyun seç, oda oluştur ve 6 haneli kodu arkadaşlarınla paylaş.</li>
+          <li>Oda oluştur ve 6 haneli kodu arkadaşlarınla paylaş.</li>
           <li>Eksik oyuncu yerine bot ekleyebilirsin (Kolay / Orta / Zor).</li>
-          <li>Bağlantın koparsa aynı takma adla aynı odaya dön, kaldığın yerden devam et.</li>
+          <li>Sayfa yenilense ya da bağlantın kopsa bile oyun kaldığı yerden sürer.</li>
         </ol>
       </div>
     </div>
@@ -74,7 +102,7 @@ export function Home({ onPick, onResume }: { onPick: (g: GameType) => void; onRe
 
 function StatsPanel() {
   const [stats, setStats] = useState(loadStats);
-  const games = (['deal', 'board', 'ciz'] as GameType[]).filter((g) => stats.games[g]?.played);
+  const games = SITE_GAMES.filter((g) => stats.games[g]?.played);
   if (!games.length) return null;
   const topCards = Object.entries(stats.cards)
     .sort((a, b) => b[1] - a[1])
@@ -152,7 +180,7 @@ export function GameMenu({
   return (
     <div className="page" style={{ maxWidth: 520 }}>
       <button className="back" onClick={onBack}>
-        ← Oyunlar
+        ← Ana sayfa
       </button>
       <div className="row" style={{ marginBottom: 16 }}>
         <div style={{ fontSize: 46 }}>{meta.art}</div>

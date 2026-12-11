@@ -31,6 +31,21 @@ export interface Room {
   sockets: Map<string, string>; // bağlantı kimliği → seatId
 }
 
+/** Oda sahibinin tarayıcısında saklanan oda kaydı (sayfa yenilenince oda kaldığı yerden sürer) */
+export interface RoomSnapshot {
+  v: 1;
+  code: string;
+  game: GameType;
+  status: Room['status'];
+  hostId: string;
+  seats: Seat[];
+  settings: AnySettings;
+  chat: ChatMsg[];
+  hostState: unknown | null;
+  hostVersion: number;
+  savedAt: number;
+}
+
 const BOT_NAMES = ['Bot Ayşe', 'Bot Mehmet', 'Bot Zeynep', 'Bot Can', 'Bot Elif', 'Bot Kerem'];
 
 const BOT_LABEL: Record<string, string> = { easy: 'Kolay', medium: 'Orta', hard: 'Zor' };
@@ -138,6 +153,44 @@ export class RoomManager {
     room.host = new GameHost(room.game, room.seats, room.settings);
     room.status = 'playing';
     return null;
+  }
+
+  snapshot(room: Room): RoomSnapshot {
+    return {
+      v: 1,
+      code: room.code,
+      game: room.game,
+      status: room.status,
+      hostId: room.hostId,
+      seats: room.seats.map((x) => ({ ...x })),
+      settings: room.settings,
+      chat: room.chat,
+      hostState: room.host?.state ?? null,
+      hostVersion: room.host?.version ?? 0,
+      savedAt: Date.now(),
+    };
+  }
+
+  /** Kayıttan odayı geri kur. Oda sahibi dışındaki insanlar "bağlı değil" sayılır, geri bağlanınca dönerler. */
+  restore(snap: RoomSnapshot, selfSeatId: string): Room {
+    const seats: Seat[] = snap.seats.map((x) => ({ ...x, connected: !!x.bot || x.id === selfSeatId }));
+    const room: Room = {
+      code: snap.code,
+      game: snap.game,
+      status: snap.status,
+      hostId: snap.hostId,
+      seats,
+      settings: { ...DEFAULT_SETTINGS[snap.game], ...snap.settings },
+      chat: snap.chat ?? [],
+      host: null,
+      lastActive: Date.now(),
+      sockets: new Map(),
+    };
+    if (room.status === 'lobby') room.seats = seats.filter((x) => x.bot || x.id === selfSeatId);
+    else if (snap.hostState) room.host = new GameHost(room.game, room.seats, room.settings, { restore: { state: snap.hostState, version: snap.hostVersion } });
+    else room.status = 'lobby';
+    this.rooms.set(room.code, room);
+    return room;
   }
 
   backToLobby(room: Room) {

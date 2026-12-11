@@ -15,8 +15,11 @@ export const ENGINES: Record<GameType, Engine<any>> = {
 export interface HostOptions {
   rng?: Rng;
   botDelay?: number; // bot hamleleri arası bekleme (ms)
-  autoplayAfter?: number; // bağlantısı kopan oyuncu yerine bot kaç ms sonra oynasın
+  /** Bağlantısı kopan oyuncu sırasını bu kadar ms bekletirse sırası geçilir (bot OYNAMAZ, sadece pas/zorunlu ödeme) */
+  autoplayAfter?: number;
   now?: () => number;
+  /** Kayıttan geri yükleme (oda sahibi sayfayı yenilediğinde) */
+  restore?: { state: any; version?: number };
 }
 
 export class GameHost {
@@ -36,13 +39,19 @@ export class GameHost {
     this.seats = seats;
     this.rng = opts.rng ?? Math.random;
     this.botDelay = opts.botDelay ?? 900;
-    this.autoplayAfter = opts.autoplayAfter ?? 30000;
+    this.autoplayAfter = opts.autoplayAfter ?? 60000;
     this.nowFn = opts.now ?? Date.now;
-    this.state = this.engine.setup(
-      seats.map((s) => ({ id: s.id, name: s.name })),
-      settings as any,
-      this.ctx(),
-    );
+    if (opts.restore) {
+      this.state = opts.restore.state;
+      this.version = opts.restore.version ?? 0;
+      const now = this.nowFn();
+      for (const s of seats) if (!s.bot && !s.connected) this.disconnectedAt.set(s.id, now);
+    } else
+      this.state = this.engine.setup(
+        seats.map((s) => ({ id: s.id, name: s.name })),
+        settings as any,
+        this.ctx(),
+      );
   }
 
   ctx(now = this.nowFn()): Ctx {
@@ -94,11 +103,21 @@ export class GameHost {
     for (const pid of actors) {
       const seat = this.seats.find((s) => s.id === pid);
       if (!seat) continue;
-      let level: BotLevel | null = seat.bot;
+      const level: BotLevel | null = seat.bot;
       if (!level) {
+        // Odadan düşen oyuncunun yerine bot oynamaz. Uzun süre dönmezse oyun kilitlenmesin diye
+        // sadece "güvenli" hamle yapılır: sırası geçilir / zorunlu ödeme yapılır / Hayır! kullanılmaz.
         const since = this.disconnectedAt.get(pid);
         if (since === undefined || now - since < this.autoplayAfter) continue;
-        level = 'easy';
+        const safe = this.engine.safe(this.state, pid, ctx);
+        if (safe && !this.engine.act(this.state, pid, safe, ctx)) {
+          const t = (safe as { type?: string }).type;
+          if (t === 'endTurn' || t === 'discard') pushLog(this.state, `⏭️ ${seat.name} odada değil, sırası geçildi.`, now);
+          changed = true;
+        }
+        // Bir sonraki sırasında yine 60 sn beklensin
+        this.disconnectedAt.set(pid, now);
+        break;
       }
       const due = this.nextBotAt.get(pid);
       if (due === undefined) {

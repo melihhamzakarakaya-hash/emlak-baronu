@@ -15,7 +15,8 @@ export interface Conn {
   setSettings?(s: AnySettings): Promise<string | null>;
   start?(fillBots?: BotLevel): Promise<string | null>;
   rematch?(): Promise<string | null>;
-  leave(): void;
+  /** keep: oturum kaydı kalsın (oda kapanmaz, sonra geri dönülebilir) */
+  leave(keep?: boolean): void;
   /** Çiz Bil canlı çizgi (sadece çevrim içi) */
   sendLive?(d: LiveStroke): void;
   onLive?(fn: (d: LiveStroke) => void): () => void;
@@ -28,6 +29,21 @@ export interface LiveStroke {
   p: number[];
 }
 
+/**
+ * Oda sahibinin (ya da sunucunun) saatiyle bu cihazın saati arasındaki fark.
+ * Her durum gelişinde ölçülür; gecikme farkı hep negatif yönde saptırdığından son ölçümlerin en büyüğü alınır.
+ */
+const clockSamples: number[] = [];
+export let clockOffset = 0;
+export function syncClock(serverNow: number) {
+  if (!Number.isFinite(serverNow)) return;
+  clockSamples.push(serverNow - Date.now());
+  if (clockSamples.length > 8) clockSamples.shift();
+  clockOffset = Math.max(...clockSamples);
+}
+/** Oda sahibinin saatine göre şimdi */
+export const hostNow = () => Date.now() + clockOffset;
+
 export class Emitter {
   private fns = new Set<Listener>();
   on(fn: Listener) {
@@ -35,6 +51,7 @@ export class Emitter {
     return () => void this.fns.delete(fn);
   }
   emit(s: RoomState) {
+    syncClock(s.serverNow);
     for (const f of this.fns) f(s);
   }
 }

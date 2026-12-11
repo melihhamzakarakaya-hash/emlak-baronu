@@ -248,7 +248,7 @@ function OppPanel({ p, state, turn, fresh, onOpen }: { p: VPlayer; state: RoomSt
   const offline = !state.seats.find((s) => s.id === p.id)?.connected;
   return (
     <section
-      className={'kb-panel kb-opp ' + (turn ? 'turn' : '')}
+      className={'kb-panel kb-opp ' + (turn ? 'turn ' : '') + (offline ? 'offline' : '')}
       data-pid={p.id}
       role="button"
       tabIndex={0}
@@ -264,7 +264,7 @@ function OppPanel({ p, state, turn, fresh, onOpen }: { p: VPlayer; state: RoomSt
               <span className="kb-name-t">{base}</span>
               {diff && <span className={'kb-diff ' + diff.toLowerCase()}>{diff.toLocaleUpperCase('tr')}</span>}
               {turn && <span className="kb-playing">oynuyor</span>}
-              {offline && <span title="Bağlantı koptu">📴</span>}
+              {offline && <span className="kb-offline">📴 odadan düştü</span>}
             </div>
             <div className="kb-stats">
               <span>
@@ -292,6 +292,59 @@ function OppPanel({ p, state, turn, fresh, onOpen }: { p: VPlayer; state: RoomSt
       </div>
       <OppTable p={p} fresh={fresh} />
     </section>
+  );
+}
+
+/** Tam setinde fazlalık olan ve başka renge gidebilen joker */
+function wildOverflow(p: VPlayer): { color: Color; wild: DealCard } | null {
+  for (const c of COLORS) {
+    const g = p.sets[c];
+    if (!g || g.cards.length <= COLOR_INFO[c].setSize || !isComplete(g, c)) continue;
+    // Önce iki renkli jokerler (gökkuşağı jokeri tek başına set tamamlamaz)
+    const wilds = g.cards.filter((x) => x.kind === 'wild' && (x.any ? true : x.colors!.some((k) => k !== c)));
+    const wild = wilds.find((x) => !x.any) ?? wilds[0];
+    if (!wild) continue;
+    // Joker çıkınca set hâlâ tam kalmalı
+    const rest = { ...g, cards: g.cards.filter((x) => x.id !== wild.id) };
+    if (isComplete(rest, c)) return { color: c, wild };
+  }
+  return null;
+}
+
+function WildAsk({ me, color, wild, act, onKeep }: { me: VPlayer; color: Color; wild: DealCard; act: (a: unknown) => Promise<string | null>; onKeep: () => void }) {
+  const g = me.sets[color]!;
+  const targets = (wild.any ? COLORS : wild.colors!).filter((c) => c !== color);
+  const completes = (c: Color) => {
+    const cur = me.sets[c]?.cards ?? [];
+    return !isComplete(me.sets[c], c) && cur.length + 1 >= COLOR_INFO[c].setSize && (cur.some((x) => !x.any) || !wild.any);
+  };
+  const sorted = [...targets].sort((a, b) => Number(completes(b)) - Number(completes(a)) || (me.sets[b]?.cards.length ?? 0) - (me.sets[a]?.cards.length ?? 0));
+  return (
+    <Modal onClose={onKeep}>
+      <div className="center" style={{ fontSize: 40 }}>🃏</div>
+      <h3 className="center" style={{ marginTop: 4 }}>Jokerin boşa gidiyor!</h3>
+      <div className="wild-note">
+        <b>{COLOR_INFO[color].name}</b> setin zaten tam ({g.cards.length}/{COLOR_INFO[color].setSize}). İçindeki <b>{wild.name}</b> burada fazlalık oldu. Jokeri nerede kullanalım?
+      </div>
+      <div className="option-list">
+        {sorted.map((c) => (
+          <button key={c} className="option" onClick={() => act({ type: 'moveWild', cardId: wild.id, color: c })}>
+            <span className="setchip" style={{ background: COLOR_INFO[c].hex, width: 26 }} />
+            <span className="grow">{COLOR_INFO[c].name}</span>
+            {completes(c) && <span className="small" style={{ color: '#4ade80', fontWeight: 800 }}>seti tamamlar ✓</span>}
+            <span className="muted small">
+              {me.sets[c]?.cards.length ?? 0}/{COLOR_INFO[c].setSize}
+            </span>
+          </button>
+        ))}
+      </div>
+      <button className="btn block" style={{ marginTop: 10 }} onClick={onKeep}>
+        Burada kalsın
+      </button>
+      <div className="muted small center" style={{ marginTop: 8 }}>
+        Joker taşımak oyun hakkı harcamaz. Sonra da jokere dokunup taşıyabilirsin.
+      </div>
+    </Modal>
   );
 }
 
@@ -497,6 +550,11 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
   const actorOf = (text: string) => players.find((p) => text.startsWith(p.name));
   const feedActor = lastLog ? actorOf(lastLog.text) : undefined;
   const hasWild = COLORS.some((c) => me.sets[c]?.cards.some((x) => x.kind === 'wild'));
+  // Tam sete fazladan kart gelince içindeki joker boşa gidiyor: nereye taşınacağını sor
+  const overflow = wildOverflow(me);
+  const overflowKey = overflow ? overflow.color + ':' + me.sets[overflow.color]!.cards.map((c) => c.id).join(',') : '';
+  const [wildDismissed, setWildDismissed] = useState('');
+  const showWildAsk = !!overflow && myTurn && !flow && !sel && !ghost && !v.winner && overflowKey !== wildDismissed;
   const dragZone = ghost?.zone;
 
   return (
@@ -791,6 +849,10 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
         </div>
       ))}
 
+      {showWildAsk && overflow && !tut && (
+        <WildAsk me={me} color={overflow.color} wild={overflow.wild} act={act} onKeep={() => setWildDismissed(overflowKey)} />
+      )}
+
       {tut && !v.winner && !iRespond && !iPay && <Tutorial onClose={closeTut} need={need} />}
 
       {v.winner && <WinnerOverlay state={state} conn={conn} winner={v.winner} onLeave={onLeave} />}
@@ -897,6 +959,7 @@ function FlowModal({
               >
                 <span className="setchip" style={{ background: COLOR_INFO[col].hex, width: 26 }} />
                 <span className="grow">{COLOR_INFO[col].name}</span>
+                {isComplete(me.sets[col], col) && <span className="small" style={{ color: '#fbbf24' }}>zaten tam</span>}
                 <span className="muted small">
                   {me.sets[col]?.cards.length ?? 0}/{COLOR_INFO[col].setSize}
                 </span>

@@ -26,7 +26,7 @@ if (existsSync(dist)) {
   app.get('*', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
 }
 
-const GAMES: GameType[] = ['deal', 'board', 'ciz'];
+const GAMES: GameType[] = ['deal']; // sitede sadece Kart Baronu var
 const LEVELS: BotLevel[] = ['easy', 'medium', 'hard'];
 
 type Ack = (res: any) => void;
@@ -166,7 +166,7 @@ io.on('connection', (socket) => {
     c.seat.connected = false;
     if (c.room.host) {
       c.room.host.setConnected(c.seat.id, false);
-      c.room.host.systemLog(`📴 ${c.seat.name} bağlantısı koptu. Aynı takma adla geri dönebilir (30 sn sonra yerine bot oynar).`);
+      c.room.host.systemLog(`📴 ${c.seat.name} odadan düştü. Geri dönmesi bekleniyor.`);
     }
     broadcast(c.room);
   });

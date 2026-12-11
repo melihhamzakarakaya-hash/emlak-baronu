@@ -12,6 +12,13 @@ export interface Session {
   token: string;
   /** Sunucusuz (eşler arası) oda */
   p2p?: boolean;
+  /** Eşler arası odada oda sahibi bu cihaz (oda kaydı bu tarayıcıda) */
+  host?: boolean;
+}
+
+export function forgetSession() {
+  localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem('baron.hostRoom');
 }
 
 export function savedSession(): Session | null {
@@ -135,10 +142,10 @@ export class OnlineConn implements Conn {
     return this.simple('room:rematch');
   }
 
-  leave() {
-    this.socket.emit('room:leave');
+  leave(keep = false) {
+    if (!keep) this.socket.emit('room:leave');
     this.session = null;
-    localStorage.removeItem(SESSION_KEY);
+    if (!keep) localStorage.removeItem(SESSION_KEY);
     this.socket.disconnect();
   }
 }

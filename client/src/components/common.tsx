@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { RoomState } from '../../../shared/src/index';
-import type { Conn } from '../net/conn';
+import { hostNow, type Conn } from '../net/conn';
 import { recordGame } from '../stats';
 
 /** Emoji tepkileri sohbet kanalından bu önekle gider (sohbet listesinde gösterilmez) */
@@ -58,18 +58,19 @@ export function ToastHost() {
   return <div className={'toast ' + (t.kind === 'info' ? 'info' : '')}>{t.text}</div>;
 }
 
-/** Sunucu saati ile kalan süre (ms) */
-export function useRemaining(deadline: number | null | undefined, serverNow: number) {
-  const offset = useRef(0);
-  offset.current = serverNow - Date.now();
-  const [now, setNow] = useState(Date.now());
+/**
+ * Oda sahibinin saatine göre kalan süre (ms). Saat farkı durum gelince bir kez ölçülür;
+ * eskiden her ekran yenilemede yeniden hesaplandığı için sayı donuyor, sonra zıplıyordu.
+ */
+export function useRemaining(deadline: number | null | undefined, _serverNow?: number) {
+  const [, setTick] = useState(0);
   useEffect(() => {
     if (!deadline) return;
-    const id = setInterval(() => setNow(Date.now()), 250);
+    const id = setInterval(() => setTick((t) => t + 1), 250);
     return () => clearInterval(id);
   }, [deadline]);
   if (!deadline) return 0;
-  return Math.max(0, deadline - (now + offset.current));
+  return Math.max(0, deadline - hostNow());
 }
 
 export function TimerBar({ deadline, total, serverNow }: { deadline: number; total: number; serverNow: number }) {
@@ -80,6 +81,75 @@ export function TimerBar({ deadline, total, serverNow }: { deadline: number; tot
         <div style={{ width: `${Math.min(100, (rem / total) * 100)}%` }} />
       </div>
       <div className="small muted center">{Math.ceil(rem / 1000)} sn</div>
+    </div>
+  );
+}
+
+const PEEK_KEY = 'baron.chatPeek';
+export const chatPeekOn = () => localStorage.getItem(PEEK_KEY) !== '0';
+export function setChatPeek(on: boolean) {
+  localStorage.setItem(PEEK_KEY, on ? '1' : '0');
+}
+
+type Peek = { id: number; name: string; text: string; color: string };
+
+/** Yeni sohbet mesajı gelince üstte kısa bir şerit: kim ne yazdı. Kapatılabilir, tamamen susturulabilir. */
+function ChatPeek({ state, hidden, onOpen }: { state: RoomState; hidden: boolean; onOpen: () => void }) {
+  const lastT = useRef<number | null>(null);
+  const [peek, setPeek] = useState<Peek | null>(null);
+  const [on, setOn] = useState(chatPeekOn);
+  useEffect(() => {
+    const msgs = state.chat.filter((m) => !isReaction(m.text));
+    const maxT = msgs.reduce((a, m) => Math.max(a, m.t), 0);
+    if (lastT.current === null) {
+      lastT.current = maxT;
+      return;
+    }
+    const fresh = msgs.filter((m) => m.t > lastT.current! && m.from !== state.me);
+    lastT.current = Math.max(lastT.current, maxT);
+    const m = fresh[fresh.length - 1];
+    if (!m || hidden || !chatPeekOn()) return;
+    setOn(true);
+    setPeek({ id: m.t, name: m.name, text: m.text, color: colorOf(state, m.from) });
+  }, [state.chat]);
+  useEffect(() => {
+    if (!peek) return;
+    const id = setTimeout(() => setPeek(null), 4500);
+    return () => clearTimeout(id);
+  }, [peek]);
+  useEffect(() => {
+    if (hidden) setPeek(null);
+  }, [hidden]);
+  if (!peek || !on) return null;
+  return (
+    <div key={peek.id} className="chat-peek" role="status">
+      <button
+        className="chat-peek-body"
+        onClick={() => {
+          setPeek(null);
+          onOpen();
+        }}
+      >
+        <span className="chat-peek-ic">💬</span>
+        <b style={{ color: peek.color }}>{peek.name.replace(/\s*\((Kolay|Orta|Zor)\)$/, '')}:</b>
+        <span className="chat-peek-t">{peek.text}</span>
+      </button>
+      <button
+        className="chat-peek-x"
+        aria-label="Sohbet bildirimlerini kapat"
+        title="Bildirimleri kapat"
+        onClick={() => {
+          setChatPeek(false);
+          setOn(false);
+          setPeek(null);
+          toast('🔕 Sohbet bildirimleri kapandı. Sohbetten tekrar açabilirsin.', 'info');
+        }}
+      >
+        🔕
+      </button>
+      <button className="chat-peek-x" aria-label="Kapat" onClick={() => setPeek(null)}>
+        ✕
+      </button>
     </div>
   );
 }
@@ -143,6 +213,7 @@ export function SideDrawer({ state, conn, onClose, initialTab }: { state: RoomSt
             <button className="btn primary">Gönder</button>
           </form>
         )}
+        {tab === 'chat' && <PeekToggle />}
         {tab === 'chat' && (
           <div className="row wrap" style={{ marginTop: 8, gap: 6 }}>
             {['👍', '😂', '😱', '🔥', 'GG', 'Hadi ama!'].map((q) => (
@@ -154,6 +225,23 @@ export function SideDrawer({ state, conn, onClose, initialTab }: { state: RoomSt
         )}
       </div>
     </>
+  );
+}
+
+function PeekToggle() {
+  const [on, setOn] = useState(chatPeekOn);
+  return (
+    <label className="peek-toggle">
+      <input
+        type="checkbox"
+        checked={on}
+        onChange={(e) => {
+          setChatPeek(e.target.checked);
+          setOn(e.target.checked);
+        }}
+      />
+      Yeni mesajları ekranın üstünde göster
+    </label>
   );
 }
 
@@ -214,7 +302,7 @@ export function TopBar({
         <button
           className="icon-btn"
           onClick={() => {
-            if (confirm('Oyundan çıkmak istediğine emin misin?')) onLeave();
+            onLeave();
           }}
           aria-label="Çık"
         >
@@ -250,6 +338,7 @@ export function TopBar({
           </button>
         )}
       </div>
+      {!state.local && <ChatPeek state={state} hidden={drawer === 'chat'} onOpen={() => setDrawer('chat')} />}
       {drawer && <SideDrawer state={state} conn={conn} initialTab={drawer} onClose={() => setDrawer(null)} />}
     </>
   );

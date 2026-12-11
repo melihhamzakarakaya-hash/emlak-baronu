@@ -1422,3 +1422,38 @@ body:has(.kb)::before {
     position: relative;
   }
 }
+
+/* Dar iPhone'lar (SE vb.): rakip bilgisi tek satırda kalsın */
+@media (max-width: 380px) {
+  .kb .kb-stats {
+    gap: 4px;
+    font-size: 11px;
+  }
+  .kb .kb-stats span {
+    white-space: nowrap;
+    padding: 3px 6px;
+    gap: 4px;
+  }
+  /* Sırası olan panel zaten parlıyor; "oynuyor" etiketi adı sıkıştırmasın */
+  .kb .kb-opp .kb-playing {
+    display: none;
+  }
+  /* Kart sırtları yer kaplamasın: kart sayısı zaten yazıyor */
+  .kb .kb-fan {
+    display: none;
+  }
+  .kb .kb-top .kb-brand {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .kb .kb-top .kb-logo {
+    display: none;
+  }
+}
+/* Ad hiçbir zaman tamamen kaybolmasın (Safari esnek kutuda sıfıra küçültüyordu) */
+.kb .kb-name-t {
+  min-width: 3.2em;
+}
+.kb .kb-name > span:not(.kb-name-t) {
+  flex: none;
+}
