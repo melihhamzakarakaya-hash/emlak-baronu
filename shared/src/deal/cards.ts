@@ -86,6 +86,8 @@ export interface DealCard {
   desc?: string;
   /** Aksiyon kartının bu destedeki simgesi */
   emoji?: string;
+  /** Mülk kartındaki küçük resim (temaya göre) */
+  icon?: string;
 }
 
 export function buildDeck(theme: DealTheme = 'tr'): DealCard[] {
@@ -129,7 +131,8 @@ export function buildDeck(theme: DealTheme = 'tr'): DealCard[] {
   // Mülk kartları (28)
   for (const c of COLORS) {
     const info = COLOR_INFO[c];
-    for (const place of th.places[c] ?? info.places) deck.push({ id: id(), kind: 'property', value: info.value, name: place, color: c });
+    for (const place of th.places[c] ?? info.places)
+      deck.push({ id: id(), kind: 'property', value: info.value, name: place, color: c, ...(th.icons?.[place] ? { icon: th.icons[place] } : {}) });
   }
 
   // Joker mülkler (11)

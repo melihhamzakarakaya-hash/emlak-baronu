@@ -16,6 +16,38 @@ function wheelBg(colors: Color[] | undefined, any?: boolean) {
   return `conic-gradient(${colors.map((c, i) => `${COLOR_INFO[c].hex} ${i * step}% ${(i + 1) * step}%`).join(', ')})`;
 }
 
+/** Yeşil Kubbe (Mevlana) – sade, özgün çizim */
+export function GreenDome({ size = 30 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden>
+      <path d="M20 1.5v4" stroke="#b45309" strokeWidth="1.6" strokeLinecap="round" />
+      <circle cx="20" cy="2" r="1.4" fill="#f59e0b" />
+      <path d="M12.5 21 20 5l7.5 16z" fill="#14b8a6" stroke="#0f766e" strokeWidth="1" strokeLinejoin="round" />
+      <path d="M20 5v16M16.3 13l-1.6 8M23.7 13l1.6 8" stroke="#0f766e" strokeWidth="0.9" />
+      <rect x="13" y="21" width="14" height="9" rx="1" fill="#2dd4bf" stroke="#0f766e" strokeWidth="1" />
+      <path d="M16.5 30v-4.2a1.6 1.6 0 0 1 3.2 0V30M20.3 30v-4.2a1.6 1.6 0 0 1 3.2 0V30" fill="#0f766e" />
+      <rect x="6" y="30" width="28" height="4.5" rx="1.2" fill="#e7e5e4" stroke="#78716c" strokeWidth="0.8" />
+    </svg>
+  );
+}
+
+/** Selçuklu yıldızı: iç içe iki kare, sekiz köşe */
+export function SeljukStar({ size = 30 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden>
+      <g fill="#0d9488" stroke="#134e4a" strokeWidth="1.2" strokeLinejoin="round">
+        <rect x="8" y="8" width="24" height="24" />
+        <rect x="8" y="8" width="24" height="24" transform="rotate(45 20 20)" />
+      </g>
+      <g fill="none" stroke="#fcd34d" strokeWidth="1.3">
+        <rect x="13" y="13" width="14" height="14" />
+        <rect x="13" y="13" width="14" height="14" transform="rotate(45 20 20)" />
+      </g>
+      <circle cx="20" cy="20" r="3.2" fill="#fcd34d" stroke="#b45309" strokeWidth="0.8" />
+    </svg>
+  );
+}
+
 /**
  * Kart Baronu kartı (128×180 tasarım). Küçük boylar `zoom` ile ölçeklenir:
  * mini → masadaki / pencerelerdeki küçük kartlar.
@@ -79,6 +111,7 @@ export function DealCardView({
           ))}
           <div className="kc-foot">Tam set: {info.setSize} kart</div>
         </div>
+        {card.icon && <div className="kc-icon">{card.icon === 'dome' ? <GreenDome size={34} /> : card.icon === 'star' ? <SeljukStar /> : card.icon}</div>}
       </div>,
     );
   }

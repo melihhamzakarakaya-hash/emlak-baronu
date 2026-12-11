@@ -10,6 +10,8 @@ export interface ThemeInfo {
   places: Record<Color, string[]>;
   /** Aksiyon kartlarının bu destedeki adı / açıklaması (yoksa varsayılan) */
   actions: Partial<Record<ActionType, { name: string; desc?: string; emoji?: string }>>;
+  /** Mülk kartlarındaki küçük resim (emoji ya da 'dome' = çizili Yeşil Kubbe) */
+  icons?: Record<string, string>;
 }
 
 export const THEME_INFO: Record<DealTheme, ThemeInfo> = {
@@ -49,6 +51,36 @@ export const THEME_INFO: Record<DealTheme, ThemeInfo> = {
       birthday: { name: 'Etli Ekmek Ziyafeti', desc: 'Etli ekmek senden! Herkes sana 2M verir.', emoji: '🫓' },
       house: { name: 'Konak', desc: 'Tam bir sete ekle: kira +3M (üniversite/şirket hariç).' },
       hotel: { name: 'Otel', desc: 'Konağı olan tam bir sete ekle: kira +4M (üniversite/şirket hariç).' },
+    },
+    icons: {
+      Ermenek: '🏞️',
+      Başarakavak: '🌲',
+      Akşehir: '🫏', // Nasreddin Hoca'nın eşeği
+      Beyşehir: '🛶',
+      Seydişehir: '⛰️',
+      Ereğli: '🍒',
+      Karapınar: '🏜️',
+      Cihanbeyli: '🦩', // Tuz Gölü flamingoları
+      Sille: '⛪',
+      Yazır: '🏙️',
+      Alaaddin: '🌳',
+      Zafer: '⛲',
+      'Kule Site': '🏬',
+      Nalçacı: '☕',
+      'Meram Bağları': '🍇',
+      'Kelebekler Vadisi': '🦋',
+      'Japon Parkı': '🌸',
+      Selçuklu: 'star',
+      Meram: '🏡',
+      Karatay: '🏛️',
+      Mevlana: 'dome',
+      'Bosna Hersek': '🏢',
+      'Selçuk Üni': '🎓',
+      'Necmettin Erbakan Üni': '🎓',
+      'KTO Karatay Üni': '🎓',
+      KTÜN: '🎓',
+      KOSKİ: '💧',
+      MEDAŞ: '⚡',
     },
   },
 };

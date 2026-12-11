@@ -560,7 +560,7 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
   const dragZone = ghost?.zone;
 
   return (
-    <div className="game kb">
+    <div className={'game kb ' + (themeOf(v.theme) === 'konya' ? 'theme-konya' : '')}>
       <TopBar
         state={state}
         conn={conn}
