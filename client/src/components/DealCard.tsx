@@ -122,9 +122,9 @@ export function DealCardView({
   const info = ACTION_INFO[card.action!];
   return wrap(
     <div className="kc-action">
-      <div className="kc-emoji">{info.emoji}</div>
-      <div className="kc-name">{info.name}</div>
-      <div className="kc-desc">{info.desc}</div>
+      <div className="kc-emoji">{card.emoji ?? info.emoji}</div>
+      <div className="kc-name">{card.name || info.name}</div>
+      <div className="kc-desc">{card.desc ?? info.desc}</div>
     </div>,
   );
 }

@@ -142,6 +142,7 @@ export class RoomManager {
       if (settings.noSeconds !== undefined) s.noSeconds = clamp(settings.noSeconds, 5, 60);
       if (settings.turnSeconds !== undefined) s.turnSeconds = settings.turnSeconds ? clamp(settings.turnSeconds, 20, 600) : 0;
       if (settings.setsToWin !== undefined) s.setsToWin = clamp(settings.setsToWin, 3, 6);
+      if (settings.theme !== undefined) s.theme = settings.theme === 'konya' ? 'konya' : 'tr';
     }
   }
 

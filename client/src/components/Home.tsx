@@ -24,8 +24,20 @@ export const GAME_META: Record<GameType, { title: string; art: string; desc: str
   },
 };
 
+export const KONYA_META = {
+  title: 'Deal Konya',
+  art: '🕌',
+  desc: "Konya destesiyle: Selçuklu-Meram-Karatay setini topla, Mevlana Müzesi'ni kap!",
+  chips: ['2–5 oyuncu', 'Konya destesi', 'Etli Ekmek Ziyafeti', 'Hayır!'],
+};
+
 /** Sitede yer alan oyunlar */
 export const SITE_GAMES: GameType[] = ['deal'];
+export type Pick = { game: GameType; theme?: 'tr' | 'konya' };
+const HOME_ITEMS: { pick: Pick; meta: typeof KONYA_META; cls: string }[] = [
+  { pick: { game: 'deal', theme: 'tr' }, meta: GAME_META.deal, cls: 'gc-deal' },
+  { pick: { game: 'deal', theme: 'konya' }, meta: KONYA_META, cls: 'gc-konya' },
+];
 
 export function Home({
   onPick,
@@ -33,7 +45,7 @@ export function Home({
   onForget,
   error,
 }: {
-  onPick: (g: GameType) => void;
+  onPick: (p: Pick) => void;
   onResume: () => void;
   onForget: () => void;
   error?: string | null;
@@ -72,13 +84,13 @@ export function Home({
       )}
       {!sess && error && <div className="err" style={{ marginBottom: 14 }}>{error}</div>}
       <div className="game-cards">
-        {SITE_GAMES.map((g) => (
-          <button key={g} className={'game-card gc-' + g} onClick={() => onPick(g)}>
-            <div className="art">{GAME_META[g].art}</div>
-            <h2>{GAME_META[g].title}</h2>
-            <p>{GAME_META[g].desc}</p>
+        {HOME_ITEMS.map(({ pick, meta, cls }) => (
+          <button key={meta.title} className={'game-card ' + cls} onClick={() => onPick(pick)}>
+            <div className="art">{meta.art}</div>
+            <h2>{meta.title}</h2>
+            <p>{meta.desc}</p>
             <div className="chips">
-              {GAME_META[g].chips.map((c) => (
+              {meta.chips.map((c) => (
                 <span className="chip" key={c}>
                   {c}
                 </span>
@@ -153,6 +165,7 @@ function StatsPanel() {
 
 export function GameMenu({
   game,
+  theme,
   onBack,
   onCreate,
   onJoin,
@@ -161,6 +174,7 @@ export function GameMenu({
   serverAvailable,
 }: {
   game: GameType;
+  theme?: 'tr' | 'konya';
   onBack: () => void;
   onCreate: (name: string) => void;
   onJoin: (code: string, name: string) => void;
@@ -171,7 +185,7 @@ export function GameMenu({
   const [code, setCode] = useState(new URLSearchParams(location.search).get('oda') ?? '');
   const [tab, setTab] = useState<'create' | 'join'>(code ? 'join' : 'create');
   const [name, setName] = useState(localStorage.getItem('baron.name') ?? '');
-  const meta = GAME_META[game];
+  const meta = game === 'deal' && theme === 'konya' ? KONYA_META : GAME_META[game];
   const saveName = (n: string) => {
     setName(n);
     localStorage.setItem('baron.name', n);

@@ -1,6 +1,7 @@
 // Kart Baronu kural motoru. Tüm kurallar burada; sunucu bu motoru çalıştırır.
 import type { Ctx, DealSettings, Engine, GameEvent, LogEntry, SeatPlayer, BotLevel } from '../types';
 import { shuffle, pushLog, pushEvent } from '../util';
+import { themeOf } from './themes';
 import { buildDeck, cardFitsColor, COLOR_INFO, COLORS, ACTION_INFO, type Color, type DealCard } from './cards';
 import { dealBot, chooseDealPayment } from './bot';
 
@@ -540,7 +541,7 @@ function act(s: DealState, pid: string, a: DealAction, ctx: Ctx): string | null 
       s.discard.push(card);
       s.playsLeft--;
       draw(s, p, 2, ctx);
-      pushLog(s, `🃏 ${p.name} Çifte Çek oynadı ve 2 kart çekti.`, ctx.now);
+      pushLog(s, `🃏 ${p.name} ${card.name} oynadı ve 2 kart çekti.`, ctx.now);
       return null;
     }
     case 'house':
@@ -579,7 +580,7 @@ function act(s: DealState, pid: string, a: DealAction, ctx: Ctx): string | null 
         s,
         card.action === 'debt'
           ? `💼 ${p.name}, ${getPlayer(s, targets[0])!.name} oyuncusundan 5M tahsil ediyor.`
-          : `🎂 ${p.name}'in doğum günü! Herkes 2M verecek.`,
+          : `${card.emoji ?? '🎂'} ${p.name}: ${card.name}! Herkes 2M verecek.`,
         ctx.now,
       );
       return createPending(s, pid, card.action, card.name, amount, targets, ctx, {});
@@ -657,7 +658,7 @@ export const dealEngine: Engine<DealState, DealAction, DealSettings> = {
     const s: DealState = {
       game: 'deal',
       players: players.map((p) => ({ id: p.id, name: p.name, hand: [], bank: [], sets: {} })),
-      deck: shuffle(buildDeck(), ctx.rng),
+      deck: shuffle(buildDeck(themeOf(settings?.theme)), ctx.rng),
       discard: [],
       turn: Math.floor(ctx.rng() * players.length),
       turnNo: 0,
@@ -672,6 +673,7 @@ export const dealEngine: Engine<DealState, DealAction, DealSettings> = {
         noSeconds: Math.max(5, Math.min(60, settings?.noSeconds ?? 15)),
         turnSeconds: settings?.turnSeconds ? Math.max(20, Math.min(600, settings.turnSeconds)) : 0,
         setsToWin: Math.max(3, Math.min(6, Math.floor(settings?.setsToWin ?? 3))),
+        theme: themeOf(settings?.theme),
       },
       turnDeadline: 0,
     };
@@ -744,6 +746,7 @@ export const dealEngine: Engine<DealState, DealAction, DealSettings> = {
       turnNo: s.turnNo,
       turnDeadline: s.turnDeadline,
       setsToWin: setsToWin(s),
+      theme: themeOf(s.settings.theme),
       playsLeft: s.playsLeft,
       phase: s.phase,
       pending: s.pending,

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { PLAYER_LIMITS, NO_BOTS, type AnySettings, type BotLevel, type GameType, type RoomState } from '../../../shared/src/index';
 import type { Conn } from '../net/conn';
 import { Avatar, PLAYER_COLORS, toast } from './common';
-import { GAME_META } from './Home';
+import { GAME_META, KONYA_META } from './Home';
 
 const BOT_NAME: Record<BotLevel, string> = { easy: 'Kolay', medium: 'Orta', hard: 'Zor' };
 
@@ -11,6 +11,13 @@ function SettingsEditor({ game, settings, onChange, disabled }: { game: GameType
   if (game === 'deal')
     return (
       <>
+        <div className="setting">
+          <span>Deste</span>
+          <select disabled={disabled} value={settings.theme ?? 'tr'} onChange={(e) => onChange({ theme: e.target.value as 'tr' | 'konya' })}>
+            <option value="tr">🃏 Kart Baronu (Türkiye)</option>
+            <option value="konya">🕌 Deal Konya</option>
+          </select>
+        </div>
         <div className="setting">
           <span>"Hayır!" karar süresi</span>
           <select disabled={disabled} value={settings.noSeconds} onChange={(e) => onChange({ noSeconds: +e.target.value })}>
@@ -121,7 +128,7 @@ export function Lobby({ state, conn, onLeave }: { state: RoomState; conn: Conn; 
   const isHost = state.hostId === state.me;
   const [min, max] = PLAYER_LIMITS[state.game];
   const [fill, setFill] = useState<BotLevel | ''>('');
-  const meta = GAME_META[state.game];
+  const meta = state.game === 'deal' && state.settings.theme === 'konya' ? KONYA_META : GAME_META[state.game];
   const link = `${location.origin}${location.pathname}?oda=${state.code}`;
   const run = async (p?: Promise<string | null>) => toast((await p) ?? null);
 

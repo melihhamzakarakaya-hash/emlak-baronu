@@ -2458,3 +2458,11 @@ input[type='checkbox']:checked::after {
   padding: 8px 10px;
   font-size: 13px;
 }
+/* Deal Konya: Mevlana kubbesinin turkuazı */
+.game-card.gc-konya {
+  background: linear-gradient(145deg, #2dd4bf, #0d9488 55%, #134e4a);
+}
+/* Açıklama sağ üstteki büyük simgenin altına girmesin */
+.game-card p {
+  padding-right: 64px;
+}

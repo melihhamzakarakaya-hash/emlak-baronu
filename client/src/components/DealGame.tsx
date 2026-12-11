@@ -7,6 +7,8 @@ import {
   rentFor,
   isComplete,
   chooseDealPayment,
+  THEME_INFO,
+  themeOf,
   type Color,
   type DealCard,
   type RoomState,
@@ -30,7 +32,7 @@ type Flow =
   | { kind: 'moveWild'; card: DealCard; from: Color }
   | { kind: 'opp'; pid: string };
 
-const cname = (c: DealCard) => (c.kind === 'property' ? c.name : c.kind === 'action' ? ACTION_INFO[c.action!].name : c.name);
+const cname = (c: DealCard) => c.name || (c.kind === 'action' ? ACTION_INFO[c.action!].name : '');
 
 /** Masaya yeni gelen kartlar (mülk, bina, banka) birkaç saniye parlasın */
 function useFresh(players: VPlayer[]) {
@@ -419,7 +421,7 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
         hotel: { run: () => setFlow({ kind: 'build', card }), ok: me.complete.some((c) => me.sets[c]!.house && !me.sets[c]!.hotel), hint: 'Evli tam set yok' },
       };
       const m = map[a];
-      if (m) o.push({ label: `${info.emoji} ${info.name} oyna`, run: m.run, disabled: !m.ok, hint: m.ok ? undefined : m.hint });
+      if (m) o.push({ label: `${info.emoji} ${card.name || info.name} oyna`, run: m.run, disabled: !m.ok, hint: m.ok ? undefined : m.hint });
       if (a === 'no') o.push({ label: '✋ Saklayın: sana aksiyon yapılınca kullanılır', run: () => setFlow(null), disabled: true });
       if (a === 'double') o.push({ label: '✖️2 Bir kira kartıyla birlikte oynanır', run: () => setFlow(null), disabled: true });
     }
@@ -493,7 +495,7 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
           case 'debt':
             return `${actor} 5M tahsil ediyor`;
           case 'birthday':
-            return `${actor}'in doğum günü: 2M hediye`;
+            return `${actor}: ${pd.cardName}! Herkes 2M veriyor`;
           case 'sly':
             return `${actor} Kapkaç ile bir mülk çalmak istiyor`;
           case 'forced':
@@ -566,8 +568,8 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
         sub
         title={
           <span className="kb-brand">
-            <span className="kb-logo">🃏</span>
-            Kart Baronu
+            <span className="kb-logo">{THEME_INFO[themeOf(v.theme)].emoji}</span>
+            {THEME_INFO[themeOf(v.theme)].title}
           </span>
         }
         status={status}
@@ -919,7 +921,7 @@ function FlowModal({
       <DealCardView card={card} mini />
       <div className="grow">
         <b>{cname(card)}</b>
-        <div className="muted small">{card.kind === 'action' ? ACTION_INFO[card.action!].desc : card.kind === 'money' ? 'Para kartı' : ''}</div>
+        <div className="muted small">{card.kind === 'action' ? card.desc ?? ACTION_INFO[card.action!].desc : card.kind === 'money' ? 'Para kartı' : ''}</div>
       </div>
     </div>
   );

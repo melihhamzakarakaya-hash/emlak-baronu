@@ -64,6 +64,7 @@ export interface DealSettings {
   noSeconds: number; // Hayır! karar süresi
   turnSeconds?: number; // tur süresi (0 = kapalı)
   setsToWin?: number; // kazanmak için gereken tam set sayısı (3-6)
+  theme?: 'tr' | 'konya'; // deste: Türkiye ya da Konya
 }
 
 export interface BoardSettings {

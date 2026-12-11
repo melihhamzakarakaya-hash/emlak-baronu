@@ -80,3 +80,26 @@ describe('Tur sayacı', () => {
     expect(s.turnDeadline).toBe(deadline0 + 40000); // 60 sn kalmıştı, hâlâ 60 sn kaldı
   });
 });
+
+describe('Deal Konya destesi', () => {
+  it('aynı 106 kart, Konya adlarıyla', async () => {
+    const { buildDeck } = await import('../src/deal/cards');
+    const tr = buildDeck('tr');
+    const ky = buildDeck('konya');
+    expect(ky.length).toBe(106);
+    expect(ky.map((c) => [c.kind, c.value, c.color, c.action])).toEqual(tr.map((c) => [c.kind, c.value, c.color, c.action]));
+    const names = ky.filter((c) => c.kind === 'property').map((c) => c.name);
+    for (const n of ['Selçuklu', 'Meram', 'Karatay', 'KTÜN', 'Ermenek', 'Başarakavak', 'Bosna Hersek', 'Alaaddin Tepesi']) expect(names).toContain(n);
+    expect(ky.some((c) => c.name === 'Etli Ekmek Ziyafeti')).toBe(true);
+  });
+  it('oda ayarı motora geçer', () => {
+    const rm = new RoomManager();
+    const { room } = rm.create('deal', 'Melih');
+    rm.setSettings(room, { theme: 'konya' });
+    rm.addBot(room, 'easy');
+    rm.start(room);
+    const st = room.host!.state as DealState;
+    const all = [...st.deck, ...st.players.flatMap((p) => p.hand)];
+    expect(all.some((c) => c.name === 'Mevlana Müzesi')).toBe(true);
+  });
+});

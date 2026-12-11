@@ -1,4 +1,5 @@
 // Kart Baronu – 106 kartlık deste tanımı
+import { THEME_INFO, type DealTheme } from './themes';
 
 export type Color =
   | 'brown'
@@ -81,9 +82,14 @@ export interface DealCard {
   colors?: Color[]; // joker veya kira (boşsa "her renk")
   any?: boolean; // her renge uyan joker / kira
   action?: ActionType;
+  /** Aksiyon kartının bu destedeki açıklaması */
+  desc?: string;
+  /** Aksiyon kartının bu destedeki simgesi */
+  emoji?: string;
 }
 
-export function buildDeck(): DealCard[] {
+export function buildDeck(theme: DealTheme = 'tr'): DealCard[] {
+  const th = THEME_INFO[theme] ?? THEME_INFO.tr;
   const deck: DealCard[] = [];
   let n = 0;
   const id = () => 'c' + ++n;
@@ -102,7 +108,9 @@ export function buildDeck(): DealCard[] {
   // Aksiyon kartları (34)
   for (const a of Object.keys(ACTION_INFO) as ActionType[]) {
     const info = ACTION_INFO[a];
-    for (let i = 0; i < info.count; i++) deck.push({ id: id(), kind: 'action', value: info.value, name: info.name, action: a });
+    const ta = th.actions[a];
+    for (let i = 0; i < info.count; i++)
+      deck.push({ id: id(), kind: 'action', value: info.value, name: ta?.name ?? info.name, desc: ta?.desc ?? info.desc, emoji: ta?.emoji, action: a });
   }
 
   // Kira kartları (13)
@@ -121,7 +129,7 @@ export function buildDeck(): DealCard[] {
   // Mülk kartları (28)
   for (const c of COLORS) {
     const info = COLOR_INFO[c];
-    for (const place of info.places) deck.push({ id: id(), kind: 'property', value: info.value, name: place, color: c });
+    for (const place of th.places[c] ?? info.places) deck.push({ id: id(), kind: 'property', value: info.value, name: place, color: c });
   }
 
   // Joker mülkler (11)

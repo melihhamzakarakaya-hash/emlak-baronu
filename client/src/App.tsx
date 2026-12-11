@@ -8,7 +8,8 @@ import { Lobby } from './components/Lobby';
 import { ToastHost, Modal, toast } from './components/common';
 import { DealGame } from './components/DealGame';
 
-type Screen = { s: 'home' } | { s: 'menu'; game: GameType } | { s: 'room' };
+type Theme = 'tr' | 'konya';
+type Screen = { s: 'home' } | { s: 'menu'; game: GameType; theme?: Theme } | { s: 'room' };
 
 /** Sayfa açılınca yarım kalan odaya kendiliğinden dönülsün mü? (davet linkiyle başka odaya gelindiyse hayır) */
 function autoResumeSession() {
@@ -165,8 +166,16 @@ export default function App() {
     setBusy(false);
   };
 
-  const createRoom = (game: GameType, name: string) =>
-    serverAvailable ? withOnline((c) => c.create(game, name)) : withPeer(() => PeerHostConn.create(game, name));
+  const createRoom = (game: GameType, name: string, theme?: Theme) => {
+    // Seçilen deste (Kart Baronu / Deal Konya) oda kurulur kurulmaz ayarlanır
+    const withTheme = async <C extends Conn>(c: C | string) => {
+      if (typeof c !== 'string' && theme && theme !== 'tr') await c.setSettings?.({ theme });
+      return c;
+    };
+    return serverAvailable
+      ? withOnline(async (c) => (await c.create(game, name)) ?? (await withTheme(c), null))
+      : withPeer(async () => withTheme(await PeerHostConn.create(game, name)));
+  };
   const joinRoom = (code: string, name: string, token?: string, p2p = !serverAvailable) => {
     // Aynı odaya geri dönülüyorsa kayıtlı anahtarla aynı koltuğa otur
     const sess = savedSession();
@@ -217,20 +226,21 @@ export default function App() {
     body = (
       <GameMenu
         game={screen.game}
+        theme={screen.theme}
         busy={busy}
         error={error}
         serverAvailable={serverAvailable}
         onBack={() => setScreen({ s: 'home' })}
-        onCreate={(name) => createRoom(screen.game, name)}
+        onCreate={(name) => createRoom(screen.game, name, screen.theme)}
         onJoin={(code, name) => joinRoom(code, name)}
       />
     );
   } else {
     body = (
       <Home
-        onPick={(g) => {
+        onPick={(p) => {
           setError(null);
-          setScreen({ s: 'menu', game: g });
+          setScreen({ s: 'menu', game: p.game, theme: p.theme });
         }}
         onResume={resume}
         error={error}
