@@ -89,7 +89,7 @@ describe('Deal Konya destesi', () => {
     expect(ky.length).toBe(106);
     expect(ky.map((c) => [c.kind, c.value, c.color, c.action])).toEqual(tr.map((c) => [c.kind, c.value, c.color, c.action]));
     const names = ky.filter((c) => c.kind === 'property').map((c) => c.name);
-    for (const n of ['Selçuklu', 'Meram', 'Karatay', 'KTÜN', 'Ermenek', 'Başarakavak', 'Bosna Hersek', 'Alaaddin Tepesi']) expect(names).toContain(n);
+    for (const n of ['Selçuklu', 'Meram', 'Karatay', 'KTÜN', 'Ermenek', 'Başarakavak', 'Bosna Hersek', 'Alaaddin', 'Mevlana']) expect(names).toContain(n);
     expect(ky.some((c) => c.name === 'Etli Ekmek Ziyafeti')).toBe(true);
   });
   it('oda ayarı motora geçer', () => {
@@ -100,6 +100,6 @@ describe('Deal Konya destesi', () => {
     rm.start(room);
     const st = room.host!.state as DealState;
     const all = [...st.deck, ...st.players.flatMap((p) => p.hand)];
-    expect(all.some((c) => c.name === 'Mevlana Müzesi')).toBe(true);
+    expect(all.some((c) => c.name === 'Mevlana')).toBe(true);
   });
 });

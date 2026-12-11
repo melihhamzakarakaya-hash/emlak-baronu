@@ -27,7 +27,7 @@ export const GAME_META: Record<GameType, { title: string; art: string; desc: str
 export const KONYA_META = {
   title: 'Deal Konya',
   art: '🕌',
-  desc: "Konya destesiyle: Selçuklu-Meram-Karatay setini topla, Mevlana Müzesi'ni kap!",
+  desc: "Konya destesiyle: Selçuklu-Meram-Karatay setini topla, Mevlana'yı kap!",
   chips: ['2–5 oyuncu', 'Konya destesi', 'Etli Ekmek Ziyafeti', 'Hayır!'],
 };
 
