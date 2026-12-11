@@ -293,7 +293,7 @@ export function TopBar({
   }, [banner]);
   return (
     <>
-      {banner > 0 && (
+      {banner > 0 && !state.view?.winner && (
         <div key={banner} className="turn-banner" onClick={() => setBanner(0)} role="status">
           🎯 Sıra sende!
         </div>
@@ -344,42 +344,108 @@ export function TopBar({
   );
 }
 
+const BIG_MS = 8000;
+
+/**
+ * Kazanan ekranı: önce birkaç saniye görkemli tam ekran kutlama, sonra üstte küçük bir şerit.
+ * Şerit hiçbir pencerenin önüne geçmez; çıkış/lobi soruları rahatça seçilebilir.
+ */
 export function WinnerOverlay({ state, conn, winner, onLeave }: { state: RoomState; conn: Conn; winner: string; onLeave: () => void }) {
-  const name = state.seats.find((s) => s.id === winner)?.name ?? '?';
+  const name = (state.seats.find((s) => s.id === winner)?.name ?? '?').replace(/\s*\((Kolay|Orta|Zor)\)$/, '');
   const isHost = state.local || state.hostId === state.me;
+  const iWon = winner === state.me && !state.local;
+  const [big, setBig] = useState(true);
   // İstatistik: bu cihazdaki oyuncu(lar) kazandı mı?
   useEffect(() => {
     const won = state.local ? state.localHumans.includes(winner) : winner === state.me;
     const key = [state.game, state.code ?? 'yerel', winner, state.view?.log?.[0]?.t ?? ''].join('|');
     recordGame(state.game, won, key);
+    try {
+      navigator.vibrate?.(iWon ? [80, 60, 80, 60, 200] : 120);
+    } catch {}
   }, []);
+  useEffect(() => {
+    if (!big) return;
+    const id = setTimeout(() => setBig(false), BIG_MS);
+    return () => clearTimeout(id);
+  }, [big]);
   const pieces = useRef(
-    Array.from({ length: 50 }, (_, i) => ({
+    Array.from({ length: 90 }, (_, i) => ({
       left: Math.random() * 100,
-      delay: Math.random() * 2,
-      dur: 2.5 + Math.random() * 2,
-      color: PLAYER_COLORS[i % PLAYER_COLORS.length],
+      delay: Math.random() * 2.5,
+      dur: 2.6 + Math.random() * 2.4,
+      color: ['#fbbf24', '#f59e0b', '#fde68a', ...PLAYER_COLORS][i % 9],
+      w: 6 + Math.random() * 8,
+      round: Math.random() < 0.3,
     })),
   );
-  return (
-    <div className="winner">
-      {pieces.current.map((p, i) => (
-        <div key={i} className="confetti" style={{ left: p.left + '%', background: p.color, animationDuration: p.dur + 's', animationDelay: p.delay + 's' }} />
-      ))}
-      <div className="trophy">🏆</div>
-      <h1 style={{ margin: 0 }}>{winner === state.me && !state.local ? 'Kazandın!' : `${name} kazandı!`}</h1>
-      <div className="muted">Tebrikler, gerçek bir baron! 🎩</div>
-      <div className="row" style={{ marginTop: 10 }}>
-        {isHost && conn.rematch && (
-          <button className="btn primary" onClick={() => conn.rematch!()}>
-            🔁 {state.local ? 'Tekrar Oyna' : 'Lobiye Dön'}
-          </button>
-        )}
-        <button className="btn" onClick={onLeave}>
-          🏠 Ana Sayfa
+  const buttons = (
+    <>
+      {isHost && conn.rematch && (
+        <button className="btn primary" onClick={() => conn.rematch!()}>
+          🔁 {state.local ? 'Tekrar Oyna' : 'Lobiye Dön'}
         </button>
+      )}
+      <button className="btn" onClick={onLeave}>
+        🏠 Ana Sayfa
+      </button>
+    </>
+  );
+
+  if (!big)
+    return (
+      <div className={'winner-mini ' + (iWon ? 'me' : '')} role="status">
+        <button className="winner-mini-t" onClick={() => setBig(true)} title="Kutlamayı tekrar gör">
+          <span className="wm-trophy">🏆</span>
+          <span className="wm-name">{iWon ? 'Kazandın!' : `${name} kazandı`}</span>
+        </button>
+        <div className="winner-mini-b">
+          {isHost && conn.rematch && (
+            <button className="btn primary" onClick={() => conn.rematch!()}>
+              🔁 Lobi
+            </button>
+          )}
+          <button className="btn" onClick={onLeave} aria-label="Ana sayfa">
+            🏠
+          </button>
+        </div>
       </div>
-      {!isHost && <div className="muted small">Oda sahibi yeni oyunu başlatabilir.</div>}
+    );
+
+  return (
+    <div className={'winner ' + (iWon ? 'me' : '')} onClick={() => setBig(false)}>
+      <div className="winner-rays" />
+      {pieces.current.map((p, i) => (
+        <div
+          key={i}
+          className="confetti"
+          style={{
+            left: p.left + '%',
+            background: p.color,
+            width: p.w,
+            height: p.round ? p.w : p.w * 1.5,
+            borderRadius: p.round ? '50%' : 2,
+            animationDuration: p.dur + 's',
+            animationDelay: p.delay + 's',
+          }}
+        />
+      ))}
+      <div className="winner-card" onClick={(e) => e.stopPropagation()}>
+        <div className="winner-crown">{iWon ? '👑' : '🎉'}</div>
+        <div className="trophy">🏆</div>
+        <div className="winner-title">{iWon ? 'KAZANDIN!' : `${name.toLocaleUpperCase('tr')} KAZANDI!`}</div>
+        <div className="winner-sub">{iWon ? 'Masanın tek hâkimi sensin, gerçek bir baron! 🎩' : 'Tebrikler, gerçek bir baron! 🎩 Rövanşa ne dersin?'}</div>
+        <div className="row" style={{ marginTop: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
+          {buttons}
+          <button className="btn" onClick={() => setBig(false)}>
+            Masayı gör
+          </button>
+        </div>
+        {!isHost && <div className="muted small">Oda sahibi yeni oyunu başlatabilir.</div>}
+        <div className="winner-timer">
+          <div style={{ animationDuration: BIG_MS + 'ms' }} />
+        </div>
+      </div>
     </div>
   );
 }

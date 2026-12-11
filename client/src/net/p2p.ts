@@ -157,6 +157,7 @@ export class PeerHostConn implements Conn {
   };
 
   private listen() {
+    if (import.meta.env.VITE_DEBUG) (window as any).__baronHost = this; // sadece test derlemesinde
     window.addEventListener('pagehide', this.onHide);
     this.peer.on('connection', (conn) => {
       conn.on('data', (m) => this.onMessage(conn, m as GuestMsg));
@@ -251,6 +252,12 @@ export class PeerHostConn implements Conn {
       room.host?.setConnected(seatId, false);
       room.host?.systemLog(`📴 ${seat.name} odadan düştü. Geri dönmesi bekleniyor.`);
     }
+    this.publish();
+  }
+
+  /** Test derlemesinde dışarıdan yayın tetiklemek için */
+  debugPublish() {
+    if (this.room.host?.over) this.room.status = 'over';
     this.publish();
   }
 

@@ -579,7 +579,7 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
         {/* Rakipler */}
         <div className={'kb-opps ' + (opps.length > 1 ? 'multi' : '')}>
           {opps.map((p) => (
-            <OppPanel key={p.id} p={p} state={state} turn={v.turn === p.id} fresh={fresh} onOpen={() => setFlow({ kind: 'opp', pid: p.id })} />
+            <OppPanel key={p.id} p={p} state={state} turn={v.turn === p.id && !v.winner} fresh={fresh} onOpen={() => setFlow({ kind: 'opp', pid: p.id })} />
           ))}
         </div>
 
@@ -615,7 +615,9 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
                     {v.winner ? 'Oyun bitti' : mine ? (v.phase === 'discard' ? 'Fazla kartın var' : 'Sıra sende!') : `${turnP.name.replace(DIFF_RE, '')} oynuyor…`}
                   </div>
                   <div className="kb-msg-d">
-                    {mine
+                    {v.winner
+                      ? `🏆 ${nameOf(v.winner).replace(DIFF_RE, '')} kazandı.`
+                      : mine
                       ? v.phase === 'discard'
                         ? "Elinde 7'den fazla kart var, fazlasını at."
                         : v.playsLeft > 0
