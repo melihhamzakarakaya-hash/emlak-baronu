@@ -49,7 +49,8 @@ export function SeljukStar({ size = 30 }: { size?: number }) {
 }
 
 /**
- * Kart Baronu kartı (128×180 tasarım). Küçük boylar `zoom` ile ölçeklenir:
+ * Kart Baronu kartı (128×180 tasarım). Küçük boylar `.kcw` kabındaki --z ile ölçeklenir
+ * (zoom değil: iOS Safari zoom'lu kartları yerleşim kutusundan kaymış çiziyordu):
  * mini → masadaki / pencerelerdeki küçük kartlar.
  */
 export function DealCardView({
@@ -74,9 +75,11 @@ export function DealCardView({
   const cls = ['kc', 'k-' + card.kind, mini ? 'mini' : '', sel ? 'sel' : '', className ?? ''].join(' ');
   const badge = card.value > 0 && <div className="kc-val">{card.value}</div>;
   const wrap = (body: React.ReactNode) => (
-    <div className={cls} onClick={onClick} onPointerDown={onPointerDown} style={style}>
-      {body}
-      {badge}
+    <div className={'kcw' + (mini ? ' mini' : '')}>
+      <div className={cls} onClick={onClick} onPointerDown={onPointerDown} style={style}>
+        {body}
+        {badge}
+      </div>
     </div>
   );
 

@@ -344,8 +344,8 @@ body:has(.kb)::before {
 .kb-opp-table > .kb-empty {
   flex: 1;
 }
-.kb-opp .kc.mini {
-  zoom: 0.42;
+.kb-opp .kcw.mini {
+  --z: 0.42;
 }
 
 /* ---------- Mülk setleri (rakip + ben) ---------- */
@@ -394,9 +394,9 @@ body:has(.kb)::before {
   display: flex;
   flex-direction: column;
 }
-/* kartlar üst üste: yalnız renk bandı görünsün (kart biriminde, zoom'dan bağımsız) */
-.kb-stack .kc + .kc {
-  margin-top: -132px;
+/* kartlar üst üste: yalnız renk bandı görünsün (kartın üst 48 birimi) */
+.kb-stack .kcw + .kcw {
+  margin-top: calc(-132px * var(--z));
 }
 .kb-opp-table .kb-chips {
   align-self: center;
@@ -450,8 +450,8 @@ body:has(.kb)::before {
   font-weight: 800;
   color: #4c1d95;
 }
-.kb-discard .kc {
-  zoom: 0.75;
+.kb-discard .kcw {
+  --z: 0.75;
 }
 .kb-nopile {
   width: 96px;
@@ -606,8 +606,8 @@ body:has(.kb)::before {
   color: var(--kb-star);
   margin-top: -6px;
 }
-.kb-props .kc.mini {
-  zoom: 0.66;
+.kb-props .kcw.mini {
+  --z: 0.66;
 }
 .kb-props .kc.movable {
   outline: 3px dashed #fbbf24;
@@ -870,8 +870,19 @@ body:has(.kb)::before {
   -webkit-user-select: none;
   flex: none;
 }
-.kc.mini {
-  zoom: 0.5;
+.kcw {
+  --z: 1;
+  flex: none;
+  position: relative;
+  width: calc(128px * var(--z));
+  height: calc(180px * var(--z));
+}
+.kcw.mini {
+  --z: 0.5;
+}
+.kcw > .kc {
+  scale: var(--z);
+  transform-origin: 0 0;
 }
 .kc.sel {
   box-shadow: 0 0 0 4px var(--kb-amber, #f7a325), 0 10px 24px rgba(0, 0, 0, 0.4);
@@ -1100,8 +1111,8 @@ body:has(.kb)::before {
 .pick-grid .kc {
   cursor: pointer;
 }
-.modal .kb-sets .kc.mini {
-  zoom: 0.5;
+.modal .kb-sets .kcw.mini {
+  --z: 0.5;
 }
 
 /* ================================================================
@@ -1214,8 +1225,8 @@ body:has(.kb)::before {
   .kb-opp-table:has(> .kb-empty:only-child) {
     display: none;
   }
-  .kb-opp .kc.mini {
-    zoom: 0.34;
+  .kb-opp .kcw.mini {
+    --z: 0.34;
   }
   .kb-set {
     padding: 4px;
@@ -1314,8 +1325,8 @@ body:has(.kb)::before {
   .kb-stars {
     display: none;
   }
-  .kb-props .kc.mini {
-    zoom: 0.4;
+  .kb-props .kcw.mini {
+    --z: 0.4;
   }
   .kb-sets {
     gap: 6px;
@@ -1393,8 +1404,8 @@ body:has(.kb)::before {
     padding: 18px 12px 8px 2px;
     scrollbar-width: none;
   }
-  .kb-cards .kc {
-    zoom: 0.82;
+  .kb-cards .kcw {
+    --z: 0.82;
   }
   .kb-cards .kc:hover {
     transform: none;
