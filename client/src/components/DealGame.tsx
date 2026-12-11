@@ -516,12 +516,25 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
   const statusNode = (
     <div className={'kb-pill ' + (mine ? 'me' : '')} role="status">
       <span className="kb-dot" />
-      <span className="kb-pill-t">{v.winner ? 'Oyun bitti' : mine ? (v.phase === 'discard' ? 'Kart at' : 'Sıra sende') : turnP.name.replace(DIFF_RE, '')}</span>
-      {mine && v.phase === 'play' && !v.winner && (
+      <span className="kb-pill-t">{v.winner ? (
+          'Oyun bitti'
+        ) : mine ? (
+          v.phase === 'discard' ? (
+            'Kart at'
+          ) : (
+            <>
+              <span className="kb-hide-m">Sıra sende</span>
+              <span className="kb-show-m">Sende</span>
+            </>
+          )
+        ) : (
+          turnP.name.replace(DIFF_RE, '')
+        )}</span>
+      {v.phase === 'play' && !v.winner && (
         <>
           <span className="kb-sep" />
-          <span className="kb-hak">
-            {v.playsLeft} hak
+          <span className="kb-hak" title={`${mine ? 'Kalan hakkın' : turnP.name.replace(DIFF_RE, '') + ' için kalan hak'}: ${v.playsLeft}`}>
+            <span className="kb-hak-t">{v.playsLeft} hak</span>
             <span className="kb-pips">
               {[0, 1, 2].map((i) => (
                 <i key={i} className={i < v.playsLeft ? 'on' : ''} />
@@ -614,7 +627,13 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
               ) : (
                 <div className={'kb-msg ' + (mine ? 'me' : '')}>
                   <div className="kb-msg-t">
-                    {v.winner ? 'Oyun bitti' : mine ? (v.phase === 'discard' ? 'Fazla kartın var' : 'Sıra sende!') : `${turnP.name.replace(DIFF_RE, '')} oynuyor…`}
+                    {v.winner
+                      ? 'Oyun bitti'
+                      : mine
+                        ? v.phase === 'discard'
+                          ? 'Fazla kartın var'
+                          : 'Sıra sende!'
+                        : `${turnP.name.replace(DIFF_RE, '')} oynuyor…${v.phase === 'play' ? ` · ${v.playsLeft} hakkı kaldı` : ''}`}
                   </div>
                   <div className="kb-msg-d">
                     {v.winner

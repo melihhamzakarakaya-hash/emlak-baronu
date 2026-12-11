@@ -110,6 +110,9 @@ body:has(.kb)::before {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.kb-show-m {
+  display: none;
+}
 .kb-pill.me .kb-pill-t {
   color: #ffd591;
 }
@@ -137,6 +140,19 @@ body:has(.kb)::before {
 }
 .kb-pips i.on {
   background: var(--kb-amber);
+}
+/* rakibin sırası: lavanta tonlu */
+.kb-pill:not(.me) .kb-sep {
+  background: rgba(167, 139, 250, 0.4);
+}
+.kb-pill:not(.me) .kb-hak {
+  color: var(--kb-lav);
+}
+.kb-pill:not(.me) .kb-pips i {
+  background: rgba(167, 139, 250, 0.22);
+}
+.kb-pill:not(.me) .kb-pips i.on {
+  background: #a78bfa;
 }
 .kb-clock {
   display: flex;
@@ -1145,16 +1161,16 @@ body:has(.kb)::before {
     display: none;
   }
   .kb-pill {
-    gap: 8px;
-    padding: 5px 5px 5px 12px;
+    gap: 6px;
+    padding: 5px 5px 5px 10px;
     min-height: 0;
   }
   .kb-pill-t {
     font-size: 12px;
-    max-width: 28vw;
+    max-width: 22vw;
   }
   .kb-sep,
-  .kb-hak,
+  .kb-hak-t,
   .kb-sn,
   .kb-hide-m {
     display: none;
@@ -1162,6 +1178,14 @@ body:has(.kb)::before {
   .kb-clock {
     padding: 4px 8px;
     font-size: 12px;
+  }
+  .kb-show-m {
+    display: inline;
+  }
+  .kb-pips i {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
   }
 
   .kb-body {
