@@ -1463,25 +1463,25 @@ body:has(.kb)::before {
    Yeşil Kubbe silueti. Tüm çizimler özgün, sade geometrik SVG.
    ================================================================ */
 body:has(.kb.theme-konya) {
-  background-color: #062a2a;
+  background-color: #0b1736;
   background-image:
     /* köşede soluk Yeşil Kubbe silueti */
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='300' viewBox='0 0 40 46'%3E%3Cg fill='%2399f6e4' fill-opacity='0.07'%3E%3Cpath d='M20 0.5l0.8 4h-1.6z'/%3E%3Cpath d='M12 22L20 4l8 18z'/%3E%3Crect x='12.5' y='22' width='15' height='10'/%3E%3Crect x='4' y='32' width='32' height='5'/%3E%3Crect x='34' y='8' width='2.2' height='24'/%3E%3Cpath d='M33.6 8l1.5-5 1.5 5z'/%3E%3C/g%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='300' viewBox='0 0 40 46'%3E%3Cg fill='%23bfdbfe' fill-opacity='0.07'%3E%3Cpath d='M20 0.5l0.8 4h-1.6z'/%3E%3Cpath d='M12 22L20 4l8 18z'/%3E%3Crect x='12.5' y='22' width='15' height='10'/%3E%3Crect x='4' y='32' width='32' height='5'/%3E%3Crect x='34' y='8' width='2.2' height='24'/%3E%3Cpath d='M33.6 8l1.5-5 1.5 5z'/%3E%3C/g%3E%3C/svg%3E"),
     /* Selçuklu yıldızı deseni */
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23fcd34d' stroke-opacity='0.09' stroke-width='1.2'%3E%3Crect x='17' y='17' width='22' height='22'/%3E%3Crect x='17' y='17' width='22' height='22' transform='rotate(45 28 28)'/%3E%3Ccircle cx='28' cy='28' r='4.5'/%3E%3Cpath d='M28 0v12.4M28 43.6V56M0 28h12.4M43.6 28H56M0 0l17 17M56 0L39 17M0 56l17-17M56 56L39 39'/%3E%3C/g%3E%3C/svg%3E"),
-    radial-gradient(900px 600px at 0% 0%, rgba(20, 184, 166, 0.35), transparent 60%),
-    radial-gradient(800px 700px at 100% 30%, rgba(30, 58, 138, 0.45), transparent 60%);
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'%3E%3Cg fill='none' stroke='%23fcd34d' stroke-opacity='0.11' stroke-width='1.2'%3E%3Crect x='17' y='17' width='22' height='22'/%3E%3Crect x='17' y='17' width='22' height='22' transform='rotate(45 28 28)'/%3E%3Ccircle cx='28' cy='28' r='4.5'/%3E%3Cpath d='M28 0v12.4M28 43.6V56M0 28h12.4M43.6 28H56M0 0l17 17M56 0L39 17M0 56l17-17M56 56L39 39'/%3E%3C/g%3E%3C/svg%3E"),
+    radial-gradient(900px 600px at 0% 0%, rgba(37, 99, 235, 0.35), transparent 60%),
+    radial-gradient(800px 700px at 100% 30%, rgba(127, 29, 29, 0.35), transparent 60%);
   background-repeat: no-repeat, repeat, no-repeat, no-repeat;
   background-position: right -30px bottom -10px, 0 0, 0 0, 0 0;
   background-attachment: fixed, scroll, scroll, scroll;
 }
 .kb.theme-konya {
-  --kb-violet: #0d9488;
-  --kb-lav: #ccfbf1;
+  --kb-violet: #1d4ed8;
+  --kb-lav: #dbeafe;
 }
 .theme-konya .kb-panel:not(.hot) {
-  background: rgba(6, 42, 42, 0.55);
-  border-color: rgba(94, 234, 212, 0.18);
+  background: rgba(12, 26, 64, 0.6);
+  border-color: rgba(252, 211, 77, 0.2);
 }
 .theme-konya .kb-panel.turn,
 .theme-konya .kb-opp.turn {
@@ -1491,7 +1491,7 @@ body:has(.kb.theme-konya) {
 /* Kart sırtı: turkuaz zemin, altın Selçuklu yıldızları */
 .theme-konya .kb-deck,
 .theme-konya .kb-fan div {
-  background-color: #0f766e;
+  background-color: #1e3a8a;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='%23fcd34d' stroke-opacity='0.55' stroke-width='1'%3E%3Crect x='7' y='7' width='10' height='10'/%3E%3Crect x='7' y='7' width='10' height='10' transform='rotate(45 12 12)'/%3E%3C/g%3E%3C/svg%3E");
   background-size: 24px 24px;
   border-color: #fcd34d;
@@ -1500,11 +1500,11 @@ body:has(.kb.theme-konya) {
   background-size: 12px 12px;
 }
 .theme-konya .kb-deck {
-  box-shadow: 4px 4px 0 #115e59, 8px 8px 0 #134e4a, 0 14px 30px rgba(0, 0, 0, 0.4);
+  box-shadow: 4px 4px 0 #1e40af, 8px 8px 0 #172554, 0 14px 30px rgba(0, 0, 0, 0.4);
 }
 .theme-konya .kb-deck > div {
   border: 3px solid #fcd34d;
-  color: #0f766e;
+  color: #1e3a8a;
 }
 
 /* Kart yüzleri: köşelerde ince çini süsü */
@@ -1512,7 +1512,7 @@ body:has(.kb.theme-konya) {
   border-color: #fde68a;
 }
 .theme-konya .kc-rents {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg fill='none' stroke='%230f766e' stroke-opacity='0.07' stroke-width='1'%3E%3Crect x='8' y='8' width='12' height='12'/%3E%3Crect x='8' y='8' width='12' height='12' transform='rotate(45 14 14)'/%3E%3C/g%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg fill='none' stroke='%231e3a8a' stroke-opacity='0.07' stroke-width='1'%3E%3Crect x='8' y='8' width='12' height='12'/%3E%3Crect x='8' y='8' width='12' height='12' transform='rotate(45 14 14)'/%3E%3C/g%3E%3C/svg%3E");
 }
 .kc-icon {
   position: absolute;
@@ -1528,19 +1528,19 @@ body:has(.kb.theme-konya) {
 }
 .theme-konya .kc-action {
   background-color: #fef3c7;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='180' viewBox='0 0 128 180'%3E%3Cg fill='none' stroke='%230f766e' stroke-opacity='0.35' stroke-width='1.2'%3E%3Cpath d='M4 22V4h18M106 4h18v18M4 158v18h18M106 176h18v-18'/%3E%3C/g%3E%3Cg fill='%230d9488' fill-opacity='0.35'%3E%3Cpath d='M64 160l3 4-3 4-3-4z'/%3E%3Cpath d='M54 164l2 2-2 2-2-2zM74 164l2 2-2 2-2-2z'/%3E%3C/g%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='128' height='180' viewBox='0 0 128 180'%3E%3Cg fill='none' stroke='%231e40af' stroke-opacity='0.35' stroke-width='1.2'%3E%3Cpath d='M4 22V4h18M106 4h18v18M4 158v18h18M106 176h18v-18'/%3E%3C/g%3E%3Cg fill='%232563eb' fill-opacity='0.35'%3E%3Cpath d='M64 160l3 4-3 4-3-4z'/%3E%3Cpath d='M54 164l2 2-2 2-2-2zM74 164l2 2-2 2-2-2z'/%3E%3C/g%3E%3C/svg%3E");
 }
 .theme-konya .kc-rentcard {
-  background-color: #ccfbf1;
+  background-color: #dbeafe;
 }
 .theme-konya .kc-rentcard .kc-name,
 .theme-konya .kc-rentcard .kc-desc {
-  color: #115e59;
+  color: #1e3a8a;
 }
 /* Para: Selçuklu sikkesi */
 .theme-konya .kc-money {
-  background-color: #d1fae5;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg fill='none' stroke='%23065f46' stroke-opacity='0.08' stroke-width='1'%3E%3Crect x='8' y='8' width='12' height='12'/%3E%3Crect x='8' y='8' width='12' height='12' transform='rotate(45 14 14)'/%3E%3C/g%3E%3C/svg%3E");
+  background-color: #fef9e7;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cg fill='none' stroke='%2392400e' stroke-opacity='0.08' stroke-width='1'%3E%3Crect x='8' y='8' width='12' height='12'/%3E%3Crect x='8' y='8' width='12' height='12' transform='rotate(45 14 14)'/%3E%3C/g%3E%3C/svg%3E");
 }
 .theme-konya .kc-coin {
   border: 3px double #b45309;
