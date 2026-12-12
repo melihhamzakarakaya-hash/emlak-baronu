@@ -41,7 +41,7 @@ export function MToggle({ style }: { style?: React.CSSProperties }) {
       >
         <span className="m-knob">M</span>
       </button>
-      <span className="muted small">{on ? 'M modu açık · Ermenek\'e dikkat!' : 'M modu kapalı'}</span>
+      <span className="muted small">{on ? 'M modu açık' : 'M modu kapalı'}</span>
     </div>
   );
 }
