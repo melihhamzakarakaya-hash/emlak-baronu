@@ -18,6 +18,7 @@ import type { Conn } from '../net/conn';
 import { DealCardView, colorsBg } from './DealCard';
 import { Avatar, Modal, TopBar, TimerBar, WinnerOverlay, colorOf, toast, useRemaining, REACT_PREFIX, REACTIONS, isReaction } from './common';
 import { recordCard } from '../stats';
+import { useMustafa } from './Mustafa';
 
 type VPlayer = DPlayer & { handCount: number; bankTotal: number; complete: Color[] };
 type Flow =
@@ -362,6 +363,7 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
   const [sel, setSel] = useState<string | null>(null);
   const hand: DealCard[] = me.hand ?? [];
   const fresh = useFresh(players);
+  const mustafa = useMustafa(themeOf(v.theme) === 'konya', state.code ?? '', me, hand);
   const floating = useReactions(state);
   const [reactOpen, setReactOpen] = useState(false);
   const lastReact = useRef(0);
@@ -590,6 +592,7 @@ export function DealGame({ state, conn, onLeave }: { state: RoomState; conn: Con
         isMine={v.turn === me.id}
         onLeave={onLeave}
       />
+      {mustafa}
       <div className="kb-body">
         {/* Rakipler */}
         <div className={'kb-opps ' + (opps.length > 1 ? 'multi' : '')}>

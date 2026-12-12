@@ -3,6 +3,7 @@ import { PLAYER_LIMITS, NO_BOTS, type AnySettings, type BotLevel, type GameType,
 import type { Conn } from '../net/conn';
 import { Avatar, PLAYER_COLORS, toast } from './common';
 import { GAME_META, KONYA_META } from './Home';
+import { MToggle } from './Mustafa';
 
 const BOT_NAME: Record<BotLevel, string> = { easy: 'Kolay', medium: 'Orta', hard: 'Zor' };
 
@@ -142,6 +143,7 @@ export function Lobby({ state, conn, onLeave }: { state: RoomState; conn: Conn; 
           {meta.art} {meta.title} · Oda kodu
         </div>
         <div className="room-code">{state.code}</div>
+        {state.game === 'deal' && state.settings.theme === 'konya' && <MToggle style={{ marginTop: 6 }} />}
         <div className="row">
           <button
             className="btn small"

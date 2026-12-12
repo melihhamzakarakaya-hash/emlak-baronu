@@ -1586,3 +1586,101 @@ body:has(.kb.theme-konya) {
 .theme-konya .kc-coin-l {
   color: #92400e;
 }
+
+/* ── Deal Konya "M" modu ─────────────────────────── */
+.m-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.m-toggle {
+  position: relative;
+  width: 58px;
+  height: 32px;
+  border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  background: rgba(255, 255, 255, 0.12);
+  padding: 0;
+  cursor: pointer;
+  transition: background 0.2s;
+  flex: none;
+}
+.m-toggle.on {
+  background: #1fa89a;
+  border-color: #7fe3d6;
+}
+.m-knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  color: #333;
+  font: 900 14px/24px system-ui, sans-serif;
+  text-align: center;
+  transition: transform 0.2s;
+}
+.m-toggle.on .m-knob {
+  transform: translateX(26px);
+  color: #c0392b;
+}
+.m-pop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 0, 0, 0.45);
+  animation: m-fade 4s ease forwards;
+}
+.m-card {
+  background: #fff8ec;
+  color: #2b1d18;
+  border: 4px solid #2b1d18;
+  border-radius: 22px;
+  padding: 14px 18px 16px;
+  text-align: center;
+  box-shadow: 8px 8px 0 #2b1d18;
+  max-width: 88vw;
+  animation: m-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+.m-pop.angry .m-card {
+  background: #ffe1dc;
+  animation: m-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1), m-shake 0.12s 0.45s 6 linear;
+}
+.m-card svg {
+  display: block;
+  margin: 0 auto;
+  max-width: 60vw;
+  height: auto;
+}
+.m-text {
+  font-size: 20px;
+  margin-top: 6px;
+}
+.m-pop.angry .m-text {
+  color: #b3170c;
+  font-weight: 800;
+}
+.m-steam {
+  animation: m-steam 0.6s ease-in-out infinite alternate;
+}
+@keyframes m-pop {
+  from { transform: scale(0.3) rotate(-8deg); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes m-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-7px) rotate(-1deg); }
+  75% { transform: translateX(7px) rotate(1deg); }
+}
+@keyframes m-steam {
+  from { transform: translateY(0); opacity: 0.85; }
+  to { transform: translateY(-6px); opacity: 0.4; }
+}
+@keyframes m-fade {
+  0%, 85% { opacity: 1; }
+  100% { opacity: 0; }
+}

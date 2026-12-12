@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { PLAYER_LIMITS, type GameType } from '../../../shared/src/index';
 import { savedSession } from '../net/online';
 import { loadStats, resetStats } from '../stats';
+import { MToggle } from './Mustafa';
 
 export const GAME_META: Record<GameType, { title: string; art: string; desc: string; chips: string[] }> = {
   ciz: {
@@ -205,6 +206,7 @@ export function GameMenu({
           </div>
         </div>
       </div>
+      {game === 'deal' && theme === 'konya' && <MToggle style={{ marginBottom: 14 }} />}
       <div className="tabs">
         <button className={tab === 'create' ? 'on' : ''} onClick={() => setTab('create')}>
           Oda Oluştur
