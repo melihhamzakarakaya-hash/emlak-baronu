@@ -28,6 +28,11 @@ jobs:
           BASE_PATH: /${{ github.event.repository.name }}/
           VITE_SERVER_URL: ${{ vars.VITE_SERVER_URL }}
           VITE_STATIC_ONLY: ${{ vars.VITE_SERVER_URL == '' && '1' || '' }}
+          VITE_METERED_APP: ${{ vars.VITE_METERED_APP }}
+          VITE_METERED_KEY: ${{ vars.VITE_METERED_KEY }}
+          VITE_TURN_URLS: ${{ vars.VITE_TURN_URLS }}
+          VITE_TURN_USER: ${{ vars.VITE_TURN_USER }}
+          VITE_TURN_PASS: ${{ vars.VITE_TURN_PASS }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: client/dist

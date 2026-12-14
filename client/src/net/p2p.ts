@@ -41,9 +41,43 @@ type HostMsg =
   | { t: 'closed' }
   | { t: 'away' };
 
-function openPeer(id?: string): Promise<Peer> {
+// NAT geçişi. PeerJS'in varsayılan TURN sunucuları (eu-0/us-0.turn.peerjs.com) artık yok:
+// TURN olmadan farklı ağlardaki (özellikle mobil veri / CGNAT) cihazlar birbirine bağlanamaz.
+// TURN, derlemede ortam değişkenleriyle verilir (GitHub → Settings → Variables):
+//   VITE_METERED_APP + VITE_METERED_KEY  (metered.ca ücretsiz hesap; kimlikler çalışma anında alınır)
+//   ya da VITE_TURN_URLS (virgülle) + VITE_TURN_USER + VITE_TURN_PASS
+const STUN: RTCIceServer[] = [
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+];
+const env = import.meta.env;
+let iceCache: Promise<RTCIceServer[]> | null = null;
+function iceServers(): Promise<RTCIceServer[]> {
+  return (iceCache ??= (async () => {
+    const list = [...STUN];
+    if (env.VITE_TURN_URLS && env.VITE_TURN_USER) {
+      list.push({ urls: String(env.VITE_TURN_URLS).split(',').map((u) => u.trim()), username: env.VITE_TURN_USER, credential: env.VITE_TURN_PASS ?? '' });
+    }
+    if (env.VITE_METERED_APP && env.VITE_METERED_KEY) {
+      try {
+        const ctl = new AbortController();
+        const t = setTimeout(() => ctl.abort(), 5000);
+        const r = await fetch(`https://${env.VITE_METERED_APP}.metered.live/api/v1/turn/credentials?apiKey=${env.VITE_METERED_KEY}`, { signal: ctl.signal });
+        clearTimeout(t);
+        if (r.ok) list.push(...((await r.json()) as RTCIceServer[]));
+      } catch {
+        iceCache = null; // bir dahaki sefere tekrar dene
+      }
+    }
+    return list;
+  })());
+}
+export const hasTurn = !!((env.VITE_TURN_URLS && env.VITE_TURN_USER) || (env.VITE_METERED_APP && env.VITE_METERED_KEY));
+
+async function openPeer(id?: string): Promise<Peer> {
+  const config = { iceServers: await iceServers() };
   return new Promise((resolve, reject) => {
-    const peer = id ? new Peer(id) : new Peer();
+    const peer = id ? new Peer(id, { config }) : new Peer({ config });
     const timer = setTimeout(() => {
       peer.destroy();
       reject(new Error('Bağlantı sunucusuna ulaşılamadı. İnternetini kontrol et.'));
@@ -403,14 +437,25 @@ export class PeerGuestConn implements Conn {
         }
         resolve(e);
       };
-      const timer = setTimeout(() => finish('Odaya bağlanılamadı. Kod doğru mu, oda sahibi sayfayı açık tutuyor mu?'), TIMEOUT);
+      let found = false; // sinyal geldi, WebRTC kuruluyor
+      const timer = setTimeout(
+        () => finish(found ? netMsg : 'Odaya bağlanılamadı. Kod doğru mu, oda sahibi sayfayı açık tutuyor mu?'),
+        TIMEOUT + 8000,
+      );
       const onPeerErr = (e: any) => {
         if (e?.type === 'peer-unavailable') finish('Bu kodla açık bir oda bulunamadı. Oda sahibinin sayfası açık olmalı.');
       };
+      const netMsg = hasTurn
+        ? 'Oda bulundu ama cihazlar birbirine bağlanamadı. İnterneti kontrol edip tekrar dene.'
+        : 'Oda bulundu ama cihazlar birbirine bağlanamadı (ağlar doğrudan bağlantıya izin vermiyor). İkiniz de aynı Wi-Fi\'a bağlanıp tekrar deneyin.';
       this.peer.on('error', onPeerErr);
       conn = this.peer.connect(PREFIX + this.session.code, { reliable: true });
       this.conn = conn;
       const c = conn;
+      conn.on('iceStateChanged', (st: RTCIceConnectionState) => {
+        if (st === 'checking' || st === 'connected') found = true;
+        if (st === 'failed' && !done) finish(netMsg);
+      });
       conn.on('open', () => c.send({ t: 'join', name: this.session.name, token: this.session.token || undefined } satisfies GuestMsg));
       conn.on('data', (raw) => {
         const m = raw as HostMsg;
