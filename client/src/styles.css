@@ -1468,7 +1468,7 @@ select option {
   font-size: 13px;
 }
 .hand .dcard {
-  touch-action: pan-x;
+  touch-action: manipulation;
 }
 .dcard.mini .band {
   padding-left: 16px;
@@ -2465,4 +2465,13 @@ input[type='checkbox']:checked::after {
 /* Açıklama sağ üstteki büyük simgenin altına girmesin */
 .game-card p {
   padding-right: 64px;
+}
+
+/* iPhone: kaydırılan tüm kutular parmakla akıcı kaysın, sayfa geri sekmesin */
+[class*='scroll'],
+.modal,
+.board-layout,
+.side,
+.kb-body {
+  -webkit-overflow-scrolling: touch;
 }

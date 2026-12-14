@@ -182,6 +182,9 @@ body:has(.kb)::before {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  touch-action: pan-x pan-y;
   padding: 16px 24px 32px;
   display: flex;
   flex-direction: column;
@@ -853,7 +856,7 @@ body:has(.kb)::before {
 .kb-cards .kc {
   flex: none;
   cursor: pointer;
-  touch-action: pan-x;
+  touch-action: manipulation;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 .kb-cards .kc:hover {
@@ -1424,6 +1427,9 @@ body:has(.kb)::before {
     flex-wrap: nowrap;
     justify-content: flex-start;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    touch-action: pan-x pan-y;
     gap: 10px;
     padding: 18px 12px 8px 2px;
     scrollbar-width: none;
