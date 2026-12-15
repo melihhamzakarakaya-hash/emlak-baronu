@@ -1,7 +1,7 @@
 {
-  "name": "Baron – Emlak & Ticaret Oyunları",
+  "name": "Baron – Kart Baronu",
   "short_name": "Baron",
-  "description": "Arkadaşlarınla oyna: Kart Baronu, Emlak Baronu, Çiz Bil. Üyelik yok, oda kodu yeter.",
+  "description": "Arkadaşlarınla Kart Baronu oyna. Üyelik yok, oda kodu yeter.",
   "lang": "tr",
   "start_url": "./",
   "scope": "./",
